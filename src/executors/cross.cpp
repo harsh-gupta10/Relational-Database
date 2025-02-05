@@ -99,5 +99,6 @@ void executeCROSS()
     }
     resultantTable->blockify();
     tableCatalogue.insertTable(resultantTable);
+    // cout << "Tables crossed :) " << endl;
     return;
 }

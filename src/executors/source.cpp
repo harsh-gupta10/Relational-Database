@@ -1,4 +1,6 @@
 #include "global.h"
+#include <sstream> // Include for stringstream
+
 /**
  * @brief 
  * SYNTAX: SOURCE filename
@@ -30,5 +32,31 @@ bool semanticParseSOURCE()
 void executeSOURCE()
 {
     logger.log("executeSOURCE");
+    ifstream file("../data/" + parsedQuery.sourceFileName + ".ra");
+    // if (!file.is_open())
+    // {
+    //     cout << "ERROR: Unable to open file " << parsedQuery.sourceFileName << endl;
+    //     return;
+    // }
+
+    string line;
+    while (getline(file, line))
+    {
+        tokenizedQuery.clear();
+        parsedQuery.clear();
+        // Remove commas and tokenize the line
+        line.erase(remove(line.begin(), line.end(), ','), line.end());
+        stringstream ss(line);
+        string token;
+        while (ss >> token) {
+            tokenizedQuery.push_back(token);
+        }
+
+        if (!tokenizedQuery.empty())
+        {
+            doCommand(); // Execute the command read from the file
+        }
+    }
+    file.close();
     return;
 }

@@ -15,7 +15,15 @@ bool syntacticParsePROJECTION()
     parsedQuery.projectionResultRelationName = tokenizedQuery[0];
     parsedQuery.projectionRelationName = tokenizedQuery[tokenizedQuery.size() - 1];
     for (int i = 3; i < tokenizedQuery.size() - 2; i++)
+    {
         parsedQuery.projectionColumnList.emplace_back(tokenizedQuery[i]);
+        // cout << "i: " << i << " "<< tokenizedQuery[i] << endl;
+    }
+    // for (const auto &column : parsedQuery.projectionColumnList)
+    // {
+    //   cout << "Projected column: " << column << " ";
+    // }
+    // cout << endl;
     return true;
 }
 
@@ -36,13 +44,20 @@ bool semanticParsePROJECTION()
     }
 
     Table table = *tableCatalogue.getTable(parsedQuery.projectionRelationName);
+    // cout << "parsedQuery.projectionRelationName: " << parsedQuery.projectionRelationName<<endl;
+    // for (const auto &column : table.columns)
+    // {
+    //   cout << column << " ";
+    // }
+    // cout << endl;
     for (auto col : parsedQuery.projectionColumnList)
     {
-        if (!table.isColumn(col))
-        {
-            cout << "SEMANTIC ERROR: Column doesn't exist in relation";
-            return false;
-        }
+      // cout << "ColName: " << col << " "; 
+      if (!table.isColumn(col))
+      {
+        cout << "SEMANTIC ERROR: Column: " << col << " doesn't exist in relation" << parsedQuery.projectionRelationName << endl;
+        return false;
+      }
     }
     return true;
 }
