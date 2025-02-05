@@ -17,6 +17,7 @@ void executeCommand(){
         case SELECTION: executeSELECTION(); break;
         case SORT: executeSORT(); break;
         case SOURCE: executeSOURCE(); break;
+        case LOAD_MATRIX: executeLOADMATRIX(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 

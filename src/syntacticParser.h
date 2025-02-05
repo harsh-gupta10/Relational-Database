@@ -18,6 +18,7 @@ enum QueryType
     SELECTION,
     SORT,
     SOURCE,
+    LOAD_MATRIX, // Added LOAD_MATRIX
     UNDETERMINED
 };
 
@@ -48,44 +49,33 @@ enum SelectType
 
 class ParsedQuery
 {
-
 public:
     QueryType queryType = UNDETERMINED;
 
     string clearRelationName = "";
-
     string crossResultRelationName = "";
     string crossFirstRelationName = "";
     string crossSecondRelationName = "";
-
     string distinctResultRelationName = "";
     string distinctRelationName = "";
-
     string exportRelationName = "";
-
     IndexingStrategy indexingStrategy = NOTHING;
     string indexColumnName = "";
     string indexRelationName = "";
-
     BinaryOperator joinBinaryOperator = NO_BINOP_CLAUSE;
     string joinResultRelationName = "";
     string joinFirstRelationName = "";
     string joinSecondRelationName = "";
     string joinFirstColumnName = "";
     string joinSecondColumnName = "";
-
     string loadRelationName = "";
-
     string printRelationName = "";
-
     string projectionResultRelationName = "";
     vector<string> projectionColumnList;
     string projectionRelationName = "";
-
     string renameFromColumnName = "";
     string renameToColumnName = "";
     string renameRelationName = "";
-
     SelectType selectType = NO_SELECT_CLAUSE;
     BinaryOperator selectionBinaryOperator = NO_BINOP_CLAUSE;
     string selectionResultRelationName = "";
@@ -93,13 +83,14 @@ public:
     string selectionFirstColumnName = "";
     string selectionSecondColumnName = "";
     int selectionIntLiteral = 0;
-
     SortingStrategy sortingStrategy = NO_SORT_CLAUSE;
     string sortResultRelationName = "";
     string sortColumnName = "";
     string sortRelationName = "";
-
     string sourceFileName = "";
+
+    
+    string loadMatrixName = ""; // Added loadMatrixName
 
     ParsedQuery();
     void clear();
@@ -123,3 +114,5 @@ bool syntacticParseSOURCE();
 
 bool isFileExists(string tableName);
 bool isQueryFile(string fileName);
+
+bool syntacticParseLOADMATRIX();
