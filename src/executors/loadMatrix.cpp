@@ -33,8 +33,8 @@ bool semanticParseLOADMATRIX()
 void executeLOADMATRIX()
 {
   logger.log("executeLOADMATRIX");
-  Matrix *matrix = new Matrix(parsedQuery.loadMatrixName);
   string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv"; // Load from ../data
+  Matrix *matrix = new Matrix(parsedQuery.loadMatrixName, filePath); // Updated constructor call
   if (matrix->load(filePath))
   {
     // Logic to save pages in ../data/temp should be implemented here

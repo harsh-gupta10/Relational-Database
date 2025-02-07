@@ -3,7 +3,7 @@
 #include <sstream>
 #include <iostream> // Include for debugging output
 
-Matrix::Matrix(const string& matrixName) : name(matrixName), rowCount(0), columnCount(0) {}
+Matrix::Matrix(const string& matrixName, const string& fileName) : name(matrixName), fileName(fileName), rowCount(0), columnCount(0) {}
 
 bool Matrix::load(const string& filePath) {
     ifstream file(filePath);
@@ -75,13 +75,3 @@ void Matrix::addRowToPage(const vector<int>& row) { // Change to int for integer
     }
 }
 
-vector<vector<int>> Matrix::getPage(int pageIndex) { // Change to int for integer-only matrix
-    if (pageIndex < pages.size()) {
-        return pages[pageIndex];
-    }
-    return {};
-}
-
-int Matrix::getTotalPages() {
-    return pages.size() + (currentPage.empty() ? 0 : 1);
-}
