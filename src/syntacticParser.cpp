@@ -41,6 +41,8 @@ bool syntacticParse()
           return syntacticParsePRINT();
       }
     }
+    else if (possibleQueryType == "ROTATE")
+        return syntacticParseROTATEMATRIX();
     else if (possibleQueryType == "RENAME")
         return syntacticParseRENAME();
     else if(possibleQueryType == "EXPORT")

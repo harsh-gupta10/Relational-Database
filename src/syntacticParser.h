@@ -20,6 +20,7 @@ enum QueryType
     SOURCE,
     LOAD_MATRIX, // Added LOAD_MATRIX
     PRINT_MATRIX,
+    ROTATE_MATRIX, //
     UNDETERMINED
 };
 
@@ -93,6 +94,7 @@ public:
     
     string loadMatrixName = ""; // Added loadMatrixName
     string printMatrixName = ""; // Added printMatrixName
+    string rotateMatrixName = ""; // Added rotateMatrixName
 
     ParsedQuery();
     void clear();
@@ -119,3 +121,4 @@ bool isQueryFile(string fileName);
 
 bool syntacticParseLOADMATRIX();
 bool syntacticParsePRINTMATRIX();
+bool syntacticParseROTATEMATRIX();

@@ -22,7 +22,8 @@ public:
     void addRowToPage(const vector<int>& row); // Change to int for integer-only matrix
     vector<vector<int>> getPage(int pageIndex); // Change to int for integer-only matrix
     bool print();
-    
+    bool rotate();
+
     int getTotalPages();
 };
 

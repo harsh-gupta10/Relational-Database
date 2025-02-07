@@ -36,17 +36,22 @@ bool semanticParsePRINTMATRIX()
 
 void executePRINTMATRIX()
 {
-  logger.log("executePRINTMATRIX");
-  Matrix *matrix = new Matrix(parsedQuery.printMatrixName);
-  string filePath = "../data/" + parsedQuery.printMatrixName + ".csv"; // Load from ../data
-  if (matrix->load(filePath))
-  {
-    // Logic to save pages in ../data/temp should be implemented here
-    // cout << "Loaded Matrix. Row Count: " << matrix->rowCount << " Column Count: " << matrix->columnCount << endl;
-    matrix->print();
-  }
-  else
-  {
-    cout << "ERROR: Failed to load matrix from file." << endl;
-  }
+    logger.log("executePRINTMATRIX");
+    Matrix *matrix = new Matrix(parsedQuery.printMatrixName);
+
+    // ✅ Load from temp folder if it exists
+    string tempFilePath = "../data/temp/" + parsedQuery.printMatrixName + "_page_0.txt";
+    string originalFilePath = "../data/" + parsedQuery.printMatrixName + ".csv";
+
+    ifstream tempFile(tempFilePath);
+    string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp files
+
+    if (matrix->load(filePath))
+    {
+        matrix->print(); // ✅ Print rotated matrix if temp files exist
+    }
+    else
+    {
+        cout << "ERROR: Failed to load matrix from file." << endl;
+    }
 }
