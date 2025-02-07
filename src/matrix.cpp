@@ -82,6 +82,37 @@ vector<vector<int>> Matrix::getPage(int pageIndex) { // Change to int for intege
     return {};
 }
 
+bool Matrix::print() {
+    for (size_t i = 0; i < pages.size(); ++i) {
+        cout << "Page " << i + 1 << ":" << endl;
+        for (const auto& pageRow : pages[i]) {
+            for (size_t j = 0; j < pageRow.size(); ++j) {
+                cout << pageRow[j];
+                if (j < pageRow.size() - 1) {
+                    cout << ", "; // Comma-separated values
+                }
+            }
+            cout << endl; // New line for each row
+        }
+    }
+
+    if (!currentPage.empty()) {
+        cout << "Page " << pages.size() + 1 << ":" << endl;
+        for (const auto& pageRow : currentPage) {
+            for (size_t j = 0; j < pageRow.size(); ++j) {
+                cout << pageRow[j];
+                if (j < pageRow.size() - 1) {
+                    cout << ", "; // Comma-separated values
+                }
+            }
+            cout << endl; // New line for each row
+        }
+    }
+
+    return true;
+}
+
+
 int Matrix::getTotalPages() {
     return pages.size() + (currentPage.empty() ? 0 : 1);
 }

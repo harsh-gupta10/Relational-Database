@@ -1,0 +1,24 @@
+BufferManager::BufferManager
+ParseQuery::clear
+
+Reading New Command: 
+LOAD MATRIX mat
+doCommand
+syntacticParse
+syntacticParseLOADMATRIX
+semanticParse
+semanticParseLOADMATRIX
+executeLOADMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+PRINT MATRIX mat
+doCommand
+syntacticParse
+syntacticParsePRINTMATRIX
+semanticParse
+semanticParsePRINTMATRIX
+executePRINTMATRIX
+ParseQuery::clear
+
+Reading New Command: 

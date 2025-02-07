@@ -13,7 +13,7 @@ public:
     // Pagination variables
     vector<vector<int>> currentPage; // Change to int for integer-only matrix
     vector<vector<vector<int>>> pages; // Change to int for integer-only matrix
-    const int MAX_ROWS_PER_PAGE = 50`; // Define max rows per page
+    const int MAX_ROWS_PER_PAGE = 50; // Define max rows per page
 
     Matrix(const string& matrixName);
     bool load(const string& filePath);
@@ -21,6 +21,8 @@ public:
     // New methods for pagination
     void addRowToPage(const vector<int>& row); // Change to int for integer-only matrix
     vector<vector<int>> getPage(int pageIndex); // Change to int for integer-only matrix
+    bool print();
+    
     int getTotalPages();
 };
 

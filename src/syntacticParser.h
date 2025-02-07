@@ -19,6 +19,7 @@ enum QueryType
     SORT,
     SOURCE,
     LOAD_MATRIX, // Added LOAD_MATRIX
+    PRINT_MATRIX,
     UNDETERMINED
 };
 
@@ -91,6 +92,7 @@ public:
 
     
     string loadMatrixName = ""; // Added loadMatrixName
+    string printMatrixName = ""; // Added printMatrixName
 
     ParsedQuery();
     void clear();
@@ -116,3 +118,4 @@ bool isFileExists(string tableName);
 bool isQueryFile(string fileName);
 
 bool syntacticParseLOADMATRIX();
+bool syntacticParsePRINTMATRIX();

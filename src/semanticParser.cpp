@@ -18,6 +18,7 @@ bool semanticParse(){
         case SORT: return semanticParseSORT();
         case SOURCE: return semanticParseSOURCE();
         case LOAD_MATRIX: return semanticParseLOADMATRIX();
+        case PRINT_MATRIX: return semanticParsePRINTMATRIX();
         default: cout<<"SEMANTIC ERROR"<<endl;
     }
 

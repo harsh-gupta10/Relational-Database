@@ -28,8 +28,19 @@ bool syntacticParse()
           return syntacticParseLOAD();
       }
     }
+    // else if (possibleQueryType == "PRINT")
+    //     return syntacticParsePRINT();
     else if (possibleQueryType == "PRINT")
-        return syntacticParsePRINT();
+    {
+      if (tokenizedQuery[1]=="MATRIX")
+      {
+          return syntacticParsePRINTMATRIX();
+      }
+      else
+      {
+          return syntacticParsePRINT();
+      }
+    }
     else if (possibleQueryType == "RENAME")
         return syntacticParseRENAME();
     else if(possibleQueryType == "EXPORT")
