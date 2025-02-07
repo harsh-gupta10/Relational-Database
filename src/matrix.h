@@ -23,6 +23,8 @@ public:
     vector<vector<int>> getPage(int pageIndex); // Change to int for integer-only matrix
     bool print();
     bool rotate();
+    bool checkAntiSymmetric();
+
 
     int getTotalPages();
 };

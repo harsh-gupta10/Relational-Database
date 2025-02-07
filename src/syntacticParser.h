@@ -21,6 +21,7 @@ enum QueryType
     LOAD_MATRIX, // Added LOAD_MATRIX
     PRINT_MATRIX,
     ROTATE_MATRIX, //
+    CHECKANTISYM, //
     UNDETERMINED
 };
 
@@ -95,7 +96,8 @@ public:
     string loadMatrixName = ""; // Added loadMatrixName
     string printMatrixName = ""; // Added printMatrixName
     string rotateMatrixName = ""; // Added rotateMatrixName
-
+    string checkAntiSymmetricMatrixName1 = ""; // Added checkAntiSymmetricMatrixName
+    string checkAntiSymmetricMatrixName2 = ""; // Added checkAntiSymmetricMatrixName
     ParsedQuery();
     void clear();
 };
@@ -121,4 +123,5 @@ bool isQueryFile(string fileName);
 
 bool syntacticParseLOADMATRIX();
 bool syntacticParsePRINTMATRIX();
+bool syntacticParseCheckAntiSymmetric();
 bool syntacticParseROTATEMATRIX();

@@ -20,6 +20,7 @@ void executeCommand(){
         case LOAD_MATRIX: executeLOADMATRIX(); break;
         case PRINT_MATRIX: executePRINTMATRIX(); break;
         case ROTATE_MATRIX: executeROTATEMATRIX(); break;
+        case CHECKANTISYM: executeCheckAntiSymmetric(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 
