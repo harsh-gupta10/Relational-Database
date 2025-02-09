@@ -19,4 +19,5 @@ bool semanticParseSOURCE();
 bool semanticParseLOADMATRIX();
 bool semanticParsePRINTMATRIX();
 bool semanticParseROTATEMATRIX();
+bool semanticParseEXPORTMATRIX();
 bool semanticParseCheckAntiSymmetric();

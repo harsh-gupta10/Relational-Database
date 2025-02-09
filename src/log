@@ -1,0 +1,65 @@
+BufferManager::BufferManager
+ParseQuery::clear
+
+Reading New Command: 
+LOAD MATRIX mat1
+doCommand
+syntacticParse
+syntacticParseLOADMATRIX
+semanticParse
+semanticParseLOADMATRIX
+executeLOADMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+PRINT MATRIX mat1
+doCommand
+syntacticParse
+syntacticParsePRINTMATRIX
+semanticParse
+semanticParsePRINTMATRIX
+executePRINTMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+ROTATE mat1
+doCommand
+syntacticParse
+syntacticParseROTATEMATRIX
+semanticParse
+semanticParseROTATEMATRIX
+executeROTATEMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+PRINT MATRIX 1
+doCommand
+syntacticParse
+syntacticParsePRINTMATRIX
+semanticParse
+semanticParsePRINTMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+PRINT MATRIX mat1
+doCommand
+syntacticParse
+syntacticParsePRINTMATRIX
+semanticParse
+semanticParsePRINTMATRIX
+executePRINTMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+EXPORT MATRIX mat1
+doCommand
+syntacticParse
+syntacticParseEXPORTMATRIX
+semanticParse
+semanticParseEXPORTMATRIX
+executeEXPORTMATRIX
+ParseQuery::clear
+
+Reading New Command: 
+QUIT
+TableCatalogue::~TableCatalogue

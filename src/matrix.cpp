@@ -190,7 +190,34 @@ bool Matrix::rotate() {
     return true;
 }
 
+bool Matrix::exportMatrix() {
+    cout<<"Exporting matrix"<<endl;
+    int totalPages = getTotalPages(); // Get the number of pages (from disk)
 
+    ofstream file("../data/" + name + ".csv");
+    if (!file.is_open()) {
+        cerr << "Error: Could not open " << name << ".csv" << endl;
+        return false;
+    }
+
+    for (int pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
+        ifstream tempFile(tempFilePath);
+        if (!tempFile.is_open()) {
+            cerr << "Error: Could not open " << tempFilePath << endl;
+            return false;
+        }
+        string line;
+        while (getline(tempFile, line)) {
+            file << line << endl;  // Write each line to the output file
+        }
+
+        tempFile.close();
+    }
+
+    file.close();
+    return true;
+}
 
 int Matrix::getTotalPages() {
     return pages.size() + (currentPage.empty() ? 0 : 1);

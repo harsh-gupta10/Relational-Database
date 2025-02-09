@@ -21,6 +21,7 @@ bool semanticParse(){
         case PRINT_MATRIX: return semanticParsePRINTMATRIX();
         case ROTATE_MATRIX: return semanticParseROTATEMATRIX();
         case CHECKANTISYM: return semanticParseCheckAntiSymmetric();
+        case EXPORT_MATRIX: return semanticParseEXPORTMATRIX();
 
         default: cout<<"SEMANTIC ERROR"<<endl;
     }
