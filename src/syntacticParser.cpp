@@ -54,6 +54,8 @@ bool syntacticParse()
         else
             return syntacticParseEXPORT();
     }
+    else if(possibleQueryType == "CROSSTRANSPOSE")
+        return syntacticParseCROSSTRANSPOSEMATRIX();
     else if(possibleQueryType == "SOURCE")
         return syntacticParseSOURCE();
     else

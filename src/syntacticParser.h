@@ -1,5 +1,4 @@
 #include "tableCatalogue.h"
-
 using namespace std;
 
 enum QueryType
@@ -20,9 +19,10 @@ enum QueryType
     SOURCE,
     LOAD_MATRIX, // Added LOAD_MATRIX
     PRINT_MATRIX,
-    ROTATE_MATRIX, //
-    CHECKANTISYM, //
-    EXPORT_MATRIX, //
+    ROTATE_MATRIX, // Added ROTATE_MATRIX
+    CHECKANTISYM, // Added CHECKANTISYM
+    EXPORT_MATRIX, // Added EXPORT_MATRIX
+    CROSSTRANSPOSE, // Added CROSSTRANSPOSE
     UNDETERMINED
 };
 

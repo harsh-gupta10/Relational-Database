@@ -25,8 +25,6 @@ public:
     bool rotate();
     bool exportMatrix();
     bool checkAntiSymmetric();
-
-
     int getTotalPages();
 };
 

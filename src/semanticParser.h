@@ -21,3 +21,4 @@ bool semanticParsePRINTMATRIX();
 bool semanticParseROTATEMATRIX();
 bool semanticParseEXPORTMATRIX();
 bool semanticParseCheckAntiSymmetric();
+bool semanticParseCROSSTRANSPOSEMATRIX();
