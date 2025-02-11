@@ -1,5 +1,6 @@
 // #include "global.h"
 #include "matrix.h"
+#include "matrixCatalogue.h" // Include the MatrixCatalogue header
 
 /**
  * @brief
@@ -35,6 +36,8 @@ void executeLOADMATRIX()
   logger.log("executeLOADMATRIX");
   string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv";
   Matrix *matrix = new Matrix(parsedQuery.loadMatrixName);
+  MatrixCatalogue catalogue;      // Create an instance of MatrixCatalogue
+  catalogue.insertMatrix(matrix); // Insert the loaded matrix into the catalogue
 
   if (matrix->loadAndPartition(filePath))
   {

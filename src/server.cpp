@@ -26,7 +26,9 @@ int main(void)
     regex delim("[^\\s,]+");
     string command;
     system("rm -rf ../data/temp");
+    system("rm -rf ../data/temp2");
     system("mkdir ../data/temp");
+    system("mkdir ../data/temp2");
 
     while(!cin.eof())
     {
@@ -45,7 +47,10 @@ int main(void)
 
         if (tokenizedQuery.size() == 1 && tokenizedQuery.front() == "QUIT")
         {
-            break;
+          system("rm -rf ../data/temp");
+          system("rm -rf ../data/temp2");
+
+          break;
         }
 
         if (tokenizedQuery.empty())
