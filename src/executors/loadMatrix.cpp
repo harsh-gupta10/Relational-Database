@@ -33,12 +33,14 @@ bool semanticParseLOADMATRIX()
 void executeLOADMATRIX()
 {
   logger.log("executeLOADMATRIX");
-  string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv"; // Load from ../data
-  Matrix *matrix = new Matrix(parsedQuery.loadMatrixName, filePath); // Updated constructor call
-  if (matrix->load(filePath))
+  string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv";
+  Matrix *matrix = new Matrix(parsedQuery.loadMatrixName);
+
+  if (matrix->loadAndPartition(filePath))
   {
-    // Logic to save pages in ../data/temp should be implemented here
-    cout << "Loaded Matrix. Row Count: " << matrix->rowCount << " Column Count: " << matrix->columnCount << endl;
+    cout << "Loaded Matrix. Matrix Size: " << matrix->matrixSize
+         << " Blocks in a row Count: " << matrix->noOfBlocksInRow
+         << " No of rows in a block: " << matrix->blockSize << endl;
   }
   else
   {

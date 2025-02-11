@@ -3,24 +3,27 @@
 
 #include "global.h"
 
-class Matrix {
+class Matrix
+{
 public:
-    string name;
-    string fileName; // New attribute to store the filename
-    int rowCount;
-    int columnCount = 0;
+  static const int BLOCK_SIZE_KB = 1; // Block size in KB
+  static const int BYTES_PER_BLOCK = BLOCK_SIZE_KB * 90;
 
-    // Pagination variables
-    vector<vector<int>> currentPage; // Change to int for integer-only matrix
-    const int MAX_ROWS_PER_PAGE = 50; // Define max rows per page
+  string name;
+  int matrixSize; // Size of the square matrix (n x n)
+  int blockSize;  // Number of rows/columns in each block
+  int noOfBlocksInRow;
 
-    Matrix(const string& matrixName, const string& fileName); // Updated constructor
-    bool load(const string& filePath);
-    
-    // New methods for pagination
-    void addRowToPage(const vector<int>& row); // Change to int for integer-only matrix
-    vector<vector<int>> getPage(int pageIndex); // Change to int for integer-only matrix
-    // int getTotalPages();
+  // Constructor
+  Matrix(const string &matrixName);
+
+  // Methods
+  vector<int> readRow(ifstream &file);
+  void saveBlock(const vector<vector<int>> &block, const string &filename);
+  int calculateBlockSize();
+  void calculateBlocksInRow();
+  bool loadAndPartition(const string &inputFilePath);
+  vector<vector<int>> getBlock(int blockRow, int blockCol);
 };
 
 #endif // MATRIX_H
