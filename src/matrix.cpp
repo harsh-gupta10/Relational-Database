@@ -5,7 +5,7 @@
 #include <limits>
 
 static const int BLOCK_SIZE_KB = 1; // Block size in KB
-static const int BYTES_PER_BLOCK = BLOCK_SIZE_KB * 90;
+static const int BYTES_PER_BLOCK = BLOCK_SIZE_KB * 9;
 
 Matrix::Matrix(const string &matrixName)
     : name(matrixName), matrixSize(0), blockSize(0), noOfBlocksInRow(0) {}
@@ -267,11 +267,93 @@ bool Matrix::print()
         return false;
     }
 }
+static void transposeBlock(vector<vector<int>> &block) {
+    if (block.empty())
+        return;
+    int rows = block.size();
+    int cols = block[0].size();
+    // In case the block is not square (e.g. at the matrix boundaries), build a new block.
+    vector<vector<int>> transposed(cols, vector<int>(rows, numeric_limits<int>::max()));
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            transposed[j][i] = block[i][j];
+        }
+    }
+    block = std::move(transposed);
+}
 
+// Helper: Reverse each row of the block.
+static void reverseBlockRows(vector<vector<int>> &block) {
+    for (auto &row : block) {
+        std::reverse(row.begin(), row.end());
+    }
+}
 
-bool Matrix::rotate()
-{
-  return true;
+bool Matrix::rotate() {
+    // Check that the matrix has been partitioned.
+    if (matrixSize == 0 || blockSize == 0 || noOfBlocksInRow == 0) {
+        cerr << "Matrix not properly initialized" << endl;
+        return false;
+    }
+
+    int n = noOfBlocksInRow;  // number of blocks in each row (and column)
+
+    // **** STEP 1: Transpose the matrix ****
+
+    // (a) Process diagonal blocks (only one block in memory at a time)
+    for (int i = 0; i < n; i++) {
+        string filename = name + "_" + to_string(i) + "_" + to_string(i) + ".csv";
+        vector<vector<int>> block = getBlock(i, i);
+        if (!block.empty()) {
+            transposeBlock(block);
+            saveBlock(block, filename);
+        }
+    }
+
+    // (b) Process off-diagonal blocks in pairs (load exactly 2 blocks at a time)
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            // Get the two symmetric blocks.
+            vector<vector<int>> block1 = getBlock(i, j);
+            vector<vector<int>> block2 = getBlock(j, i);
+            // Transpose each block in memory.
+            if (!block1.empty()) transposeBlock(block1);
+            if (!block2.empty()) transposeBlock(block2);
+            // Swap the blocks by saving them in each other's positions.
+            saveBlock(block1, name + "_" + to_string(j) + "_" + to_string(i) + ".csv");
+            saveBlock(block2, name + "_" + to_string(i) + "_" + to_string(j) + ".csv");
+        }
+    }
+
+    // **** STEP 2: Reverse each row (horizontal flip) ****
+    for (int blockRow = 0; blockRow < n; blockRow++) {
+        int left = 0;
+        int right = n - 1;
+        while (left < right) {
+            // Load the two blocks from the current row that need to be swapped.
+            vector<vector<int>> leftBlock = getBlock(blockRow, left);
+            vector<vector<int>> rightBlock = getBlock(blockRow, right);
+
+            // Reverse each row within each block.
+            reverseBlockRows(leftBlock);
+            reverseBlockRows(rightBlock);
+
+            // Swap the blocks by writing them to each other's file locations.
+            saveBlock(leftBlock, name + "_" + to_string(blockRow) + "_" + to_string(right) + ".csv");
+            saveBlock(rightBlock, name + "_" + to_string(blockRow) + "_" + to_string(left) + ".csv");
+
+            left++;
+            right--;
+        }
+        // If there is a middle block (when n is odd), process it separately.
+        if (left == right) {
+            vector<vector<int>> middleBlock = getBlock(blockRow, left);
+            reverseBlockRows(middleBlock);
+            saveBlock(middleBlock, name + "_" + to_string(blockRow) + "_" + to_string(left) + ".csv");
+        }
+    }
+
+    return true;
 }
 
 bool Matrix::exportMatrix()

@@ -36,24 +36,52 @@ void executeROTATEMATRIX()
     logger.log("executeROTATEMATRIX");
     Matrix *matrix = new Matrix(parsedQuery.rotateMatrixName);
 
-    // ✅ First, check if rotated matrix already exists in temp
-    string tempFilePath = "../data/temp/" + parsedQuery.rotateMatrixName + "_page_0.txt";
-    string originalFilePath = "../data/" + parsedQuery.rotateMatrixName + ".csv";
+    // ✅ Check if rotated blocks exist
+    string blockPath = "../data/temp2/" + parsedQuery.rotateMatrixName + "_0_0.csv";
+    ifstream blockFile(blockPath);
+    
+    if (blockFile.is_open()) {
+        // ✅ Determine block size (row count in first block)
+        string line;
+        int rowCount = 0;
+        while (getline(blockFile, line)) {
+            rowCount++;
+        }
+        blockFile.close();
+        matrix->blockSize = rowCount;
 
-    ifstream tempFile(tempFilePath);
-    string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp files
+        // ✅ Count number of blocks in a row
+        int blockCount = 0;
+        while (true) {
+            string testPath = "../data/temp2/" + parsedQuery.rotateMatrixName + "_0_" + to_string(blockCount) + ".csv";
+            ifstream testFile(testPath);
+            if (!testFile.is_open()) break;
+            testFile.close();
+            blockCount++;
+        }
+        matrix->noOfBlocksInRow = blockCount;
 
-    if (matrix->loadAndPartition(filePath))
-    {
-        matrix->rotate();  // ✅ Rotate the matrix
+        // ✅ Calculate total matrix size
+        matrix->matrixSize = matrix->blockSize * matrix->noOfBlocksInRow;
 
-        // ✅ Save rotated matrix back to temp files
-        // matrix->save("../data/temp/");  
+        // ✅ Rotate existing matrix
+        matrix->rotate();
     }
-    else
-    {
-        cout << "ERROR: Failed to load matrix from file." << endl;
+    else {
+        // ✅ No rotated blocks exist, load from original file
+        string originalFilePath = "../data/" + parsedQuery.rotateMatrixName + ".csv";
+        if (matrix->loadAndPartition(originalFilePath)) {
+            matrix->rotate();
+
+            // ✅ Save rotated matrix back to temp2/
+            // matrix->save("../data/temp2/");  // Uncomment this if saving is needed
+        }
+        else {
+            cout << "ERROR: Failed to load matrix from file." << endl;
+        }
     }
+
+    delete matrix;
 }
 
 

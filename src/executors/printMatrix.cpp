@@ -39,19 +39,44 @@ void executePRINTMATRIX()
     logger.log("executePRINTMATRIX");
     Matrix *matrix = new Matrix(parsedQuery.printMatrixName);
 
-    // ✅ Load from temp folder if it exists
-    string tempFilePath = "../data/temp/" + parsedQuery.printMatrixName + "_page_0.txt";
-    string originalFilePath = "../data/" + parsedQuery.printMatrixName + ".csv";
-
-    ifstream tempFile(tempFilePath);
-    string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp files
-
-    if (matrix->loadAndPartition(filePath))
-    {
-        matrix->print(); // ✅ Print rotated matrix if temp files exist
+    // Check if rotated blocks exist
+    string blockPath = "../data/temp2/" + parsedQuery.printMatrixName + "_0_0.csv";
+    ifstream blockFile(blockPath);
+    
+    if (blockFile.is_open()) {
+        // Get block size by counting rows in first block
+        string line;
+        int rowCount = 0;
+        while (getline(blockFile, line)) {
+            rowCount++;
+        }
+        matrix->blockSize = rowCount;
+        
+        // Count number of blocks in row
+        int blockCount = 0;
+        while (true) {
+            string testPath = "../data/temp2/" + parsedQuery.printMatrixName + "_0_" + to_string(blockCount) + ".csv";
+            ifstream testFile(testPath);
+            if (!testFile.is_open()) break;
+            blockCount++;
+        }
+        matrix->noOfBlocksInRow = blockCount;
+        
+        // Calculate total matrix size
+        matrix->matrixSize = matrix->blockSize * matrix->noOfBlocksInRow;
+        
+        matrix->print();
     }
-    else
-    {
-        cout << "ERROR: Failed to load matrix from file." << endl;
+    else {
+        // No rotated blocks exist, load from original file
+        string originalFilePath = "../data/" + parsedQuery.printMatrixName + ".csv";
+        if (matrix->loadAndPartition(originalFilePath)) {
+            matrix->print();
+        }
+        else {
+            cout << "ERROR: Failed to load matrix from file." << endl;
+        }
     }
+    
+    delete matrix;
 }
