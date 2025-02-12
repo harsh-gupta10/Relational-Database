@@ -145,7 +145,7 @@ void Matrix::saveBlock(const vector<vector<int>> &block, const string &filename)
   file.close();
 }
 
-vector<vector<int>> Matrix::getBlock(int blockRow, int blockCol)
+vector<vector<int>> Matrix::getBlock(int blockRow, int blockCol) const
 {
     string filename = name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
     vector<vector<int>> block;
@@ -360,7 +360,64 @@ bool Matrix::exportMatrix()
 {
   return true;
 }
-bool Matrix::checkAntiSymmetric()
-{
-  return true;
+bool Matrix::checkAntiSymmetric(const Matrix &other) {
+    // Verify matrices have compatible dimensions and block configurations
+    if (matrixSize != other.matrixSize ||
+        blockSize != other.blockSize ||
+        noOfBlocksInRow != other.noOfBlocksInRow) {
+        cerr << "Matrix dimensions or block configurations do not match." << endl;
+        return false;
+    }
+
+    // Process blocks one pair at a time to maintain memory constraint
+    for (int i = 0; i < noOfBlocksInRow; i++) {
+        for (int j = 0; j < noOfBlocksInRow; j++) {
+            // Load block from matrix A
+            vector<vector<int>> blockA = getBlock(i, j);
+            if (blockA.empty()) continue;
+
+            // Load corresponding block from matrix B (transposed position)
+            vector<vector<int>> blockB = other.getBlock(j, i);
+            if (blockB.empty()) continue;
+
+            // Compare elements
+            for (int r = 0; r < blockSize; r++) {
+                for (int c = 0; c < blockSize; c++) {
+                    // Calculate global positions to check matrix boundaries
+                    int globalRow = i * blockSize + r;
+                    int globalCol = j * blockSize + c;
+                    
+                    // Only check elements within matrix boundaries
+                    if (globalRow >= matrixSize || globalCol >= matrixSize) 
+                        continue;
+
+                    // For anti-symmetry: A[i][j] = -B[j][i]
+                    // Check if corresponding elements in B have opposite sign
+                    if (blockA[r][c] != numeric_limits<int>::max() && 
+                        blockB[c][r] != numeric_limits<int>::max()) {
+                        
+                        if (blockA[r][c] != -blockB[c][r]) {
+                            cout << "Anti-symmetry violation at position (" 
+                                 << globalRow << "," << globalCol << "): "
+                                 << "A[" << globalRow << "][" << globalCol << "] = " 
+                                 << blockA[r][c] << ", "
+                                 << "B[" << globalCol << "][" << globalRow << "] = " 
+                                 << blockB[c][r] << endl;
+                            return false;
+                        }
+                    }
+                    // If one element is null (max int) but other isn't, matrices aren't anti-symmetric
+                    else if ((blockA[r][c] == numeric_limits<int>::max() && 
+                             blockB[c][r] != numeric_limits<int>::max()) ||
+                            (blockA[r][c] != numeric_limits<int>::max() && 
+                             blockB[c][r] == numeric_limits<int>::max())) {
+                        cout << "Null value mismatch at position (" 
+                             << globalRow << "," << globalCol << ")" << endl;
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
 }

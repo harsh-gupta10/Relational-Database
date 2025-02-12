@@ -29,11 +29,11 @@ public:
 
   // Core functions
   bool loadAndPartition(const string &inputFilePath);
-  vector<vector<int>> getBlock(int blockRow, int blockCol);
+  vector<vector<int>> getBlock(int blockRow, int blockCol) const;
   bool print();
   bool rotate();
   bool exportMatrix();
-  bool checkAntiSymmetric();
+  bool checkAntiSymmetric(const Matrix &other);
 };
 
 #endif // MATRIX_H  // End of include guard
