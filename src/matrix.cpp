@@ -147,42 +147,127 @@ void Matrix::saveBlock(const vector<vector<int>> &block, const string &filename)
 
 vector<vector<int>> Matrix::getBlock(int blockRow, int blockCol)
 {
-  string filename = name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
-  vector<vector<int>> block;
+    string filename = name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
+    vector<vector<int>> block;
 
-  ifstream file("../data/temp/" + filename);
-  if (!file.is_open())
-  {
-    return block;
-  }
+    try {
+        ifstream file("../data/temp2/" + filename);
+        if (!file.is_open()) {
+            return block;
+        }
 
-  string line;
-  while (getline(file, line))
-  {
-    stringstream ss(line);
-    vector<int> row;
-    string cell;
-    while (getline(ss, cell, ','))
-    {
-      if (cell == "null")
-        row.push_back(numeric_limits<int>::max());
-      else
-        row.push_back(stoi(cell));
+        string line;
+        while (getline(file, line)) {
+            vector<int> row;
+            stringstream ss(line);
+            string cell;
+            
+            while (getline(ss, cell, ',')) {
+                if (cell == "null" || cell.empty()) {
+                    row.push_back(numeric_limits<int>::max());
+                } else {
+                    try {
+                        row.push_back(stoi(cell));
+                    } catch (...) {
+                        row.push_back(numeric_limits<int>::max());
+                    }
+                }
+            }
+            block.push_back(row);
+        }
+        file.close();
     }
-    block.push_back(row);
-  }
-  file.close();
+    catch (const exception& e) {
+        cerr << "Error reading block file " << filename << ": " << e.what() << endl;
+    }
 
-  return block;
+    return block;
 }
-
-
-
 
 bool Matrix::print()
 {
-  return true;
+    if (matrixSize == 0 || blockSize == 0 || noOfBlocksInRow == 0)
+    {
+        cerr << "Matrix not properly initialized" << endl;
+        return false;
+    }
+
+    try {
+        // Process the matrix one row at a time
+        for (int currentRow = 0; currentRow < matrixSize; currentRow++)
+        {
+            // Determine which block row we're in
+            int blockRow = currentRow / blockSize;
+            int localRow = currentRow % blockSize;
+            
+            // Process blocks in pairs across columns
+            for (int blockCol = 0; blockCol < noOfBlocksInRow; blockCol += 2)
+            {
+                // Load two consecutive blocks
+                vector<vector<int>> block1 = getBlock(blockRow, blockCol);
+                vector<vector<int>> block2;
+                if (blockCol + 1 < noOfBlocksInRow)
+                {
+                    block2 = getBlock(blockRow, blockCol + 1);
+                }
+
+                // Process values from block1
+                if (!block1.empty() && localRow < block1.size())
+                {
+                    for (int localCol = 0; localCol < block1[localRow].size(); localCol++)
+                    {
+                        int globalCol = blockCol * blockSize + localCol;
+                        if (globalCol >= matrixSize) break;
+                        
+                        int value = block1[localRow][localCol];
+                        if (value != numeric_limits<int>::max())
+                        {
+                            cout << value;
+                            if (globalCol < matrixSize - 1) cout << "\t";
+                        }
+                    }
+                }
+
+                // Process values from block2
+                if (!block2.empty() && localRow < block2.size())
+                {
+                    for (int localCol = 0; localCol < block2[localRow].size(); localCol++)
+                    {
+                        int globalCol = (blockCol + 1) * blockSize + localCol;
+                        if (globalCol >= matrixSize) break;
+                        
+                        int value = block2[localRow][localCol];
+                        if (value != numeric_limits<int>::max())
+                        {
+                            cout << value;
+                            if (globalCol < matrixSize - 1) cout << "\t";
+                        }
+                    }
+                }
+            }
+            
+            // Only print newline if we printed any non-null values in this row
+            bool hasNonNullValues = false;
+            int startBlock = (currentRow / blockSize) * blockSize;
+            vector<vector<int>> checkBlock = getBlock(startBlock / blockSize, 0);
+            if (!checkBlock.empty() && localRow < checkBlock.size()) {
+                for (int val : checkBlock[localRow]) {
+                    if (val != numeric_limits<int>::max()) {
+                        hasNonNullValues = true;
+                        break;
+                    }
+                }
+            }
+            if (hasNonNullValues) cout << endl;
+        }
+        return true;
+    }
+    catch (const exception& e) {
+        cerr << "Error in print function: " << e.what() << endl;
+        return false;
+    }
 }
+
 
 bool Matrix::rotate()
 {
