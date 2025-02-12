@@ -1,5 +1,6 @@
 // #include "global.h"
 #include "matrix.h"
+#include "matrixCatalogue.h" // Include the MatrixCatalogue header
 
 /**
  * @brief
@@ -33,12 +34,16 @@ bool semanticParseLOADMATRIX()
 void executeLOADMATRIX()
 {
   logger.log("executeLOADMATRIX");
+  string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv";
   Matrix *matrix = new Matrix(parsedQuery.loadMatrixName);
-  string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv"; // Load from ../data
-  if (matrix->load(filePath))
+  MatrixCatalogue catalogue;      // Create an instance of MatrixCatalogue
+  catalogue.insertMatrix(matrix); // Insert the loaded matrix into the catalogue
+
+  if (matrix->loadAndPartition(filePath))
   {
-    // Logic to save pages in ../data/temp should be implemented here
-    cout << "Loaded Matrix. Row Count: " << matrix->rowCount << " Column Count: " << matrix->columnCount << endl;
+    cout << "Loaded Matrix. Matrix Size: " << matrix->matrixSize
+         << " Blocks in a row Count: " << matrix->noOfBlocksInRow
+         << " No of rows in a block: " << matrix->blockSize << endl;
   }
   else
   {

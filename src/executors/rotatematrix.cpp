@@ -43,7 +43,7 @@ void executeROTATEMATRIX()
     ifstream tempFile(tempFilePath);
     string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp files
 
-    if (matrix->load(filePath))
+    if (matrix->loadAndPartition(filePath))
     {
         matrix->rotate();  // ✅ Rotate the matrix
 

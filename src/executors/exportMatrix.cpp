@@ -1,4 +1,4 @@
-#include<matrix.h>
+#include "matrix.h"
 /**
  * @brief 
  * SYNTAX: EXPORT MATRIX <matrix_name> 
@@ -39,7 +39,7 @@ void executeEXPORTMATRIX()
 
     ifstream tempFile(tempFilePath);
     string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp file
-    if (matrix->load(filePath))
+    if (matrix->loadAndPartition(filePath))
     {
         matrix->exportMatrix();
     }

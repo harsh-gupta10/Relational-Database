@@ -1,226 +1,199 @@
 #include "matrix.h"
 #include <fstream>
 #include <sstream>
-#include <iostream> // Include for debugging output
+#include <cmath>
+#include <limits>
 
-Matrix::Matrix(const string& matrixName) : name(matrixName), rowCount(0), columnCount(0) {}
+static const int BLOCK_SIZE_KB = 1; // Block size in KB
+static const int BYTES_PER_BLOCK = BLOCK_SIZE_KB * 90;
 
+Matrix::Matrix(const string &matrixName)
+    : name(matrixName), matrixSize(0), blockSize(0), noOfBlocksInRow(0) {}
 
-
-bool Matrix::load(const string& filePath) {
-    ifstream file(filePath);
-    if (!file.is_open()) {
-        return false;
-    }
-
-    string line;
-    int pageIndex = 0; // Initialize page index
-    while (getline(file, line)) {
-        vector<int> row; // Change to int for integer-only matrix
-        stringstream ss(line);
-        int value; // Change to int for integer-only matrix
-        while (ss >> value) {
-            row.push_back(value);
-            if (ss.peek() == ',') ss.ignore();
-        }
-        
-        addRowToPage(row); // Use the new method to add rows to pages
-        rowCount++;
-        
-        // Set columnCount based on the first row
-        if (rowCount == 1) {
-            columnCount = row.size();
-        }
-
-        // If the current page is filled, save it to disk
-        if (currentPage.size() == MAX_ROWS_PER_PAGE) {
-            string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt"; // Change to .txt for human-readable format
-            ofstream tempFile(tempFilePath);
-            for (const auto& pageRow : currentPage) {
-                for (size_t j = 0; j < pageRow.size(); ++j) {
-                    tempFile << pageRow[j];
-                    if (j < pageRow.size() - 1) {
-                        tempFile << " "; // Space-separated values
-                    }
-                }
-                tempFile << std::endl; // New line for each row
-            }
-            tempFile.close();
-            currentPage.clear(); // Clear the current page after saving
-            pageIndex++; // Increment page index
-        }
-    }
-
-    // Save any remaining rows in the current page
-    if (!currentPage.empty()) {
-        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt"; // Change to .txt for human-readable format
-        ofstream tempFile(tempFilePath);
-        for (const auto& pageRow : currentPage) {
-            for (size_t j = 0; j < pageRow.size(); ++j) {
-                tempFile << pageRow[j];
-                if (j < pageRow.size() - 1) {
-                    tempFile << " "; // Space-separated values
-                }
-            }
-            tempFile << std::endl; // New line for each row
-        }
-        tempFile.close();
-    }
-
-    return true;
+int Matrix::calculateBlockSize()
+{
+  int sizeof_int = sizeof(int);
+  int NoOfInts = BYTES_PER_BLOCK / sizeof_int;
+  return static_cast<int>(floor(sqrt(NoOfInts)));
 }
 
-// New methods for pagination
-void Matrix::addRowToPage(const vector<int>& row) { // Change to int for integer-only matrix
-    if (currentPage.size() < MAX_ROWS_PER_PAGE) {
-        currentPage.push_back(row);
-    }
+void Matrix::calculateBlocksInRow()
+{
+  noOfBlocksInRow = static_cast<int>(ceil(static_cast<double>(matrixSize) / blockSize));
 }
 
-vector<vector<int>> Matrix::getPage(int pageIndex) { // Change to int for integer-only matrix
-    if (pageIndex < pages.size()) {
-        return pages[pageIndex];
+// Helper function to skip to the start of a specific row and column
+void skipToPosition(ifstream &file, int row, int col)
+{
+  file.clear();
+  file.seekg(0);
+
+  // Skip to the correct row
+  string unused;
+  for (int i = 0; i < row; i++)
+    getline(file, unused);
+
+  // Skip to the correct column
+  if (col > 0)
+  {
+    for (int i = 0; i < col; i++)
+    {
+      char ch;
+      while (file.get(ch) && ch != ',')
+      {
+      }
     }
-    return {};
-}
-bool Matrix::print() {
-    int totalPages = getTotalPages(); // Get the number of pages (from disk)
-
-    for (int pageIndex = 0; pageIndex < totalPages; pageIndex++) {
-        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
-        ifstream tempFile(tempFilePath);
-        if (!tempFile.is_open()) {
-            cerr << "Error: Could not open " << tempFilePath << endl;
-            return false;
-        }
-
-        cout << "Page " << pageIndex + 1 << ":" << endl;
-
-        string line;
-        while (getline(tempFile, line)) {
-            cout << line << endl;  // Print each line as stored in the temp file
-        }
-
-        tempFile.close();
-    }
-
-    return true;
+  }
 }
 
-bool Matrix::rotate() {
-    cout<<"Rotating matrix"<<endl;
-    if (rowCount == 0 || columnCount == 0) {
-        return false; // No data to rotate
-    }
+// Read a single value from the current position
+int readSingleValue(ifstream &file)
+{
+  string value;
+  char ch;
 
-    vector<vector<int>> fullMatrix;
+  while (file.get(ch))
+  {
+    if (ch == ',' || ch == '\n')
+      break;
+    value += ch;
+  }
 
-    // Step 1: Load the matrix from temp files
-    int totalPages = getTotalPages(); // Get the number of pages (from disk)
-    for (int pageIndex = 0; pageIndex < totalPages; pageIndex++) {
-        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
-        ifstream tempFile(tempFilePath);
-        if (!tempFile.is_open()) {
-            cerr << "Error: Could not open " << tempFilePath << endl;
-            return false;
-        }
-
-        string line;
-        while (getline(tempFile, line)) {
-            vector<int> row;
-            stringstream ss(line);
-            int value;
-            while (ss >> value) {
-                row.push_back(value);
-                if (ss.peek() == ' ') ss.ignore(); // Ignore space separator
-            }
-            fullMatrix.push_back(row);
-        }
-        tempFile.close();
-    }
-
-    // Step 2: Perform 90-degree rotation
-    vector<vector<int>> rotatedMatrix(columnCount, vector<int>(rowCount));
-    for (int i = 0; i < rowCount; ++i) {
-        for (int j = 0; j < columnCount; ++j) {
-            rotatedMatrix[j][rowCount - 1 - i] = fullMatrix[i][j];
-        }
-    }
-
-    // Step 3: Update row and column count
-    swap(rowCount, columnCount); // Swap dimensions after rotation
-
-    // Step 4: Clear temp storage and save rotated matrix back to temp files
-    pages.clear();
-    currentPage.clear();
-
-    int pageIndex = 0;
-    vector<vector<int>> newPage;
-    for (const auto& row : rotatedMatrix) {
-        newPage.push_back(row);
-        if (newPage.size() == MAX_ROWS_PER_PAGE) {
-            // Save this page to a temp file
-            string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
-            ofstream tempFile(tempFilePath);
-            for (const auto& pageRow : newPage) {
-                for (size_t j = 0; j < pageRow.size(); ++j) {
-                    tempFile << pageRow[j];
-                    if (j < pageRow.size() - 1) tempFile << " ";
-                }
-                tempFile << endl;
-            }
-            tempFile.close();
-            newPage.clear();
-            pageIndex++;
-        }
-    }
-
-    // Save any remaining rows in the last temp file
-    if (!newPage.empty()) {
-        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
-        ofstream tempFile(tempFilePath);
-        for (const auto& pageRow : newPage) {
-            for (size_t j = 0; j < pageRow.size(); ++j) {
-                tempFile << pageRow[j];
-                if (j < pageRow.size() - 1) tempFile << " ";
-            }
-            tempFile << endl;
-        }
-        tempFile.close();
-    }
-
-    return true;
+  return value.empty() ? numeric_limits<int>::max() : stoi(value);
 }
 
-bool Matrix::exportMatrix() {
-    cout<<"Exporting matrix"<<endl;
-    int totalPages = getTotalPages(); // Get the number of pages (from disk)
+bool Matrix::loadAndPartition(const string &inputFilePath)
+{
+  ifstream file(inputFilePath);
+  if (!file.is_open())
+  {
+    cerr << "Error opening file: " << inputFilePath << endl;
+    return false;
+  }
 
-    ofstream file("../data/" + name + ".csv");
-    if (!file.is_open()) {
-        cerr << "Error: Could not open " << name << ".csv" << endl;
-        return false;
-    }
+  // Calculate block size based on memory constraints
+  blockSize = calculateBlockSize();
 
-    for (int pageIndex = 0; pageIndex < totalPages; pageIndex++) {
-        string tempFilePath = "../data/temp/" + name + "_page_" + to_string(pageIndex) + ".txt";
-        ifstream tempFile(tempFilePath);
-        if (!tempFile.is_open()) {
-            cerr << "Error: Could not open " << tempFilePath << endl;
-            return false;
+  // Count rows to determine matrix size
+  matrixSize = 0;
+  string line;
+  while (getline(file, line))
+    matrixSize++;
+
+  // Calculate number of blocks needed
+  calculateBlocksInRow();
+
+  // Process one block at a time
+  for (int blockRow = 0; blockRow < noOfBlocksInRow; blockRow++)
+  {
+    for (int blockCol = 0; blockCol < noOfBlocksInRow; blockCol++)
+    {
+      // Initialize empty block with padding
+      vector<vector<int>> block(blockSize, vector<int>(blockSize, numeric_limits<int>::max()));
+
+      // Calculate starting positions for this block
+      int startRow = blockRow * blockSize;
+      int startCol = blockCol * blockSize;
+
+      // Read values for this block
+      for (int localRow = 0; localRow < blockSize; localRow++)
+      {
+        int globalRow = startRow + localRow;
+        if (globalRow >= matrixSize)
+          break;
+
+        // Position file pointer at the start of the needed values
+        skipToPosition(file, globalRow, startCol);
+
+        // Read values for this block row
+        for (int localCol = 0; localCol < blockSize; localCol++)
+        {
+          int globalCol = startCol + localCol;
+          if (globalCol >= matrixSize)
+            break;
+
+          block[localRow][localCol] = readSingleValue(file);
         }
-        string line;
-        while (getline(tempFile, line)) {
-            file << line << endl;  // Write each line to the output file
-        }
+      }
 
-        tempFile.close();
+      // Save the block
+      string filename = name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
+      cout << "Saving block to file: " << filename << endl;
+      saveBlock(block, filename);
     }
+  }
 
-    file.close();
-    return true;
+  file.close();
+  return true;
 }
 
-int Matrix::getTotalPages() {
-    return pages.size() + (currentPage.empty() ? 0 : 1);
+void Matrix::saveBlock(const vector<vector<int>> &block, const string &filename)
+{
+  ofstream file("../data/temp2/" + filename);
+  for (const auto &row : block)
+  {
+    for (size_t j = 0; j < row.size(); j++)
+    {
+      if (row[j] == numeric_limits<int>::max())
+        file << "null";
+      else
+        file << row[j];
+      file << (j == row.size() - 1 ? "" : ",");
+    }
+    file << "\n";
+  }
+  file.close();
+}
+
+vector<vector<int>> Matrix::getBlock(int blockRow, int blockCol)
+{
+  string filename = name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
+  vector<vector<int>> block;
+
+  ifstream file("../data/temp/" + filename);
+  if (!file.is_open())
+  {
+    return block;
+  }
+
+  string line;
+  while (getline(file, line))
+  {
+    stringstream ss(line);
+    vector<int> row;
+    string cell;
+    while (getline(ss, cell, ','))
+    {
+      if (cell == "null")
+        row.push_back(numeric_limits<int>::max());
+      else
+        row.push_back(stoi(cell));
+    }
+    block.push_back(row);
+  }
+  file.close();
+
+  return block;
+}
+
+
+
+
+bool Matrix::print()
+{
+  return true;
+}
+
+bool Matrix::rotate()
+{
+  return true;
+}
+
+bool Matrix::exportMatrix()
+{
+  return true;
+}
+bool Matrix::checkAntiSymmetric()
+{
+  return true;
 }

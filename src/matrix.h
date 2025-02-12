@@ -2,30 +2,38 @@
 #define MATRIX_H
 
 #include "global.h"
+#include <fstream>
+#include <limits>
 
-class Matrix {
+class Matrix
+{
+private:
+  static const int BLOCK_SIZE_KB = 1; // Block size in KB
+  static const int BYTES_PER_BLOCK = BLOCK_SIZE_KB * 1024;
+
+  // Helper functions
+  int calculateBlockSize();
+  void calculateBlocksInRow();
+  void saveBlock(const vector<vector<int>> &block, const string &filename);
+
 public:
-    string name;
-    vector<vector<int>> data; // Change to int for integer-only matrix
-    int rowCount;
-    int columnCount = 0;
+  string name;
+  int matrixSize;      // Size of the square matrix (n x n)
+  int blockSize;       // Number of rows/columns in each block
+  int noOfBlocksInRow; // Number of blocks in each row/column
 
-    // Pagination variables
-    vector<vector<int>> currentPage; // Change to int for integer-only matrix
-    vector<vector<vector<int>>> pages; // Change to int for integer-only matrix
-    const int MAX_ROWS_PER_PAGE = 50; // Define max rows per page
 
-    Matrix(const string& matrixName);
-    bool load(const string& filePath);
-    
-    // New methods for pagination
-    void addRowToPage(const vector<int>& row); // Change to int for integer-only matrix
-    vector<vector<int>> getPage(int pageIndex); // Change to int for integer-only matrix
-    bool print();
-    bool rotate();
-    bool exportMatrix();
-    bool checkAntiSymmetric();
-    int getTotalPages();
+
+  // Constructor
+  Matrix(const string &matrixName);
+
+  // Core functions
+  bool loadAndPartition(const string &inputFilePath);
+  vector<vector<int>> getBlock(int blockRow, int blockCol);
+  bool print();
+  bool rotate();
+  bool exportMatrix();
+  bool checkAntiSymmetric();
 };
 
-#endif // MATRIX_H
+#endif // MATRIX_H  // End of include guard

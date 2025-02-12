@@ -33,12 +33,6 @@ void executeSOURCE()
 {
     logger.log("executeSOURCE");
     ifstream file("../data/" + parsedQuery.sourceFileName + ".ra");
-    // if (!file.is_open())
-    // {
-    //     cout << "ERROR: Unable to open file " << parsedQuery.sourceFileName << endl;
-    //     return;
-    // }
-
     string line;
     while (getline(file, line))
     {
