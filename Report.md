@@ -66,6 +66,6 @@
 
 ## Contribution
 - **Harsh Gupta**: LOAD MATRIX and SOURCE commands  
-- **Aditya Garg**: CHECK ANTI-SYMMETRIC and PRINT MATRIX commands  
+- **Aditya Garg**: CHECK ANTI-SYMMETRIC , ROTATE and PRINT MATRIX commands  
 - **Ishan Gupta**: CROSS TRANSPOSE and EXPORT MATRIX commands
 
