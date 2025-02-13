@@ -36,9 +36,7 @@ void executeLOADMATRIX()
   logger.log("executeLOADMATRIX");
   string filePath = "../data/" + parsedQuery.loadMatrixName + ".csv";
   Matrix *matrix = new Matrix(parsedQuery.loadMatrixName);
-  MatrixCatalogue catalogue;      // Create an instance of MatrixCatalogue
-  catalogue.insertMatrix(matrix); // Insert the loaded matrix into the catalogue
-
+  matrixCatalogue.insertMatrix(matrix); // Insert the loaded matrix into the catalogue
   if (matrix->loadAndPartition(filePath))
   {
     cout << "Loaded Matrix. Matrix Size: " << matrix->matrixSize

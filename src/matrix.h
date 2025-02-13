@@ -34,6 +34,7 @@ public:
   bool rotate();
   bool exportMatrix();
   bool checkAntiSymmetric(const Matrix &other);
+  bool crossTranspose(const Matrix &other);
 };
 
 #endif // MATRIX_H  // End of include guard

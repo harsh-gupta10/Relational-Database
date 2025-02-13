@@ -1,9 +1,9 @@
 #include "matrix.h"
+#include "matrixCatalogue.h"
 /**
  * @brief 
  * SYNTAX: EXPORT MATRIX <matrix_name> 
  */
-
 
 bool syntacticParseEXPORTMATRIX()
 {
@@ -33,18 +33,13 @@ bool semanticParseEXPORTMATRIX()
 void executeEXPORTMATRIX()
 {
     logger.log("executeEXPORTMATRIX");
-    Matrix *matrix = new Matrix(parsedQuery.exportMatrixName);
-    string tempFilePath = "../data/temp/" + parsedQuery.rotateMatrixName + "_page_0.txt";
-    string originalFilePath = "../data/" + parsedQuery.rotateMatrixName + ".csv";
-
-    ifstream tempFile(tempFilePath);
-    string filePath = tempFile.is_open() ? tempFilePath : originalFilePath; // ✅ Prioritize temp file
-    if (matrix->loadAndPartition(filePath))
+    Matrix *matrix = matrixCatalogue.getMatrix(parsedQuery.exportMatrixName);
+    if (matrix->exportMatrix())
     {
-        matrix->exportMatrix();
+        cout << "Exported Matrix." << endl;
     }
     else
     {
-        cout << "ERROR: Failed to load matrix from file." << endl;
+        cout << "ERROR: Failed to export matrix." << endl;
     }
 }

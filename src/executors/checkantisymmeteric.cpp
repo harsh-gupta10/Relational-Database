@@ -1,6 +1,6 @@
 #include "matrix.h"
 #include <fstream>
-
+#include "matrixCatalogue.h"
 /**
  * @brief
  * SYNTAX: CHECKANTISYM matrix_name
@@ -43,26 +43,17 @@ void executeCheckAntiSymmetric()
     logger.log("executeCheckAntiSymmetric");
     
     // Create Matrix objects
-    Matrix matrix1(parsedQuery.checkAntiSymmetricMatrixName1);
-    Matrix matrix2(parsedQuery.checkAntiSymmetricMatrixName2);
-    
-    // Load and partition both matrices
-    if (!matrix1.loadAndPartition("../data/" + parsedQuery.checkAntiSymmetricMatrixName1 + ".csv") ||
-        !matrix2.loadAndPartition("../data/" + parsedQuery.checkAntiSymmetricMatrixName2 + ".csv"))
-    {
-        cout << "ERROR: Failed to load and partition matrices." << endl;
-        return;
-    }
-    
+    Matrix *matrix1 = matrixCatalogue.getMatrix(parsedQuery.checkAntiSymmetricMatrixName1);
+    Matrix *matrix2 = matrixCatalogue.getMatrix(parsedQuery.checkAntiSymmetricMatrixName2);
     // Check if matrices have same dimensions
-    if (matrix1.matrixSize != matrix2.matrixSize)
+    if (matrix1->matrixSize != matrix2->matrixSize)
     {
-        cout << "ERROR: Matrices must have the same dimensions for antisymmetry check." << endl;
+        cout << "ERROR: Matrices have different dimensions." << endl;
         return;
     }
     
     // Perform anti-symmetric check using block-based approach
-    bool isAntiSymmetric = matrix1.checkAntiSymmetric(matrix2);
+    bool isAntiSymmetric = matrix1->checkAntiSymmetric(*matrix2);
     
     cout << (isAntiSymmetric ? "True" : "False") << endl;
 }

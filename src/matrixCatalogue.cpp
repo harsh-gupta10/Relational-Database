@@ -1,7 +1,7 @@
 // matrixCatalogue.cpp
 #include "matrixCatalogue.h"
 
-
+MatrixCatalogue matrixCatalogue;
 void MatrixCatalogue::insertMatrix(Matrix *matrix)
 {
   logger.log("MatrixCatalogue::insertMatrix");

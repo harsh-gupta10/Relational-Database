@@ -183,7 +183,6 @@ vector<vector<int>> Matrix::getBlock(int blockRow, int blockCol) const
 
     return block;
 }
-
 bool Matrix::print()
 {
     if (matrixSize == 0 || blockSize == 0 || noOfBlocksInRow == 0)
@@ -193,17 +192,19 @@ bool Matrix::print()
     }
 
     try {
-        // Process the matrix one row at a time
-        for (int currentRow = 0; currentRow < matrixSize; currentRow++)
+        int maxColumns = min(matrixSize, 20); // Limit to 20 columns
+        int maxRows = min(matrixSize, 20);    // Limit to 20 rows
+
+        for (int currentRow = 0; currentRow < maxRows; currentRow++)
         {
-            // Determine which block row we're in
             int blockRow = currentRow / blockSize;
             int localRow = currentRow % blockSize;
-            
-            // Process blocks in pairs across columns
-            for (int blockCol = 0; blockCol < noOfBlocksInRow; blockCol += 2)
+
+            int printedColumns = 0;
+
+            for (int blockCol = 0; blockCol < noOfBlocksInRow && printedColumns < maxColumns; blockCol += 2)
             {
-                // Load two consecutive blocks
+                // Load only two blocks at a time
                 vector<vector<int>> block1 = getBlock(blockRow, blockCol);
                 vector<vector<int>> block2;
                 if (blockCol + 1 < noOfBlocksInRow)
@@ -211,54 +212,49 @@ bool Matrix::print()
                     block2 = getBlock(blockRow, blockCol + 1);
                 }
 
-                // Process values from block1
+                // Print block1
                 if (!block1.empty() && localRow < block1.size())
                 {
                     for (int localCol = 0; localCol < block1[localRow].size(); localCol++)
                     {
                         int globalCol = blockCol * blockSize + localCol;
-                        if (globalCol >= matrixSize) break;
-                        
+                        if (globalCol >= maxColumns) break; // Stop at 20 columns
+
                         int value = block1[localRow][localCol];
                         if (value != numeric_limits<int>::max())
                         {
-                            cout << value;
-                            if (globalCol < matrixSize - 1) cout << "\t";
+                            cout << value<<" ";
+                            printedColumns++;
+                            if (printedColumns < maxColumns) cout << "\t";
                         }
+
+                        if (printedColumns >= maxColumns) break;
                     }
                 }
 
-                // Process values from block2
+                // Print block2
                 if (!block2.empty() && localRow < block2.size())
                 {
                     for (int localCol = 0; localCol < block2[localRow].size(); localCol++)
                     {
                         int globalCol = (blockCol + 1) * blockSize + localCol;
-                        if (globalCol >= matrixSize) break;
-                        
+                        if (globalCol >= maxColumns) break; // Stop at 20 columns
+
                         int value = block2[localRow][localCol];
                         if (value != numeric_limits<int>::max())
                         {
                             cout << value;
-                            if (globalCol < matrixSize - 1) cout << "\t";
+                            printedColumns++;
+                            if (printedColumns < maxColumns) cout << "\t";
                         }
+
+                        if (printedColumns >= maxColumns) break;
                     }
                 }
+
+                if (printedColumns >= maxColumns) break;
             }
-            
-            // Only print newline if we printed any non-null values in this row
-            bool hasNonNullValues = false;
-            int startBlock = (currentRow / blockSize) * blockSize;
-            vector<vector<int>> checkBlock = getBlock(startBlock / blockSize, 0);
-            if (!checkBlock.empty() && localRow < checkBlock.size()) {
-                for (int val : checkBlock[localRow]) {
-                    if (val != numeric_limits<int>::max()) {
-                        hasNonNullValues = true;
-                        break;
-                    }
-                }
-            }
-            if (hasNonNullValues) cout << endl;
+            cout << endl; // Print newline after each row
         }
         return true;
     }
@@ -267,6 +263,8 @@ bool Matrix::print()
         return false;
     }
 }
+
+
 static void transposeBlock(vector<vector<int>> &block) {
     if (block.empty())
         return;
@@ -358,8 +356,98 @@ bool Matrix::rotate() {
 
 bool Matrix::exportMatrix()
 {
-  return true;
+    // Create output file using matrix name
+    string outputPath = "../data/"+ name + ".csv";
+    ofstream outputFile(outputPath);
+    if (!outputFile.is_open())
+    {
+        cerr << "Error creating output file: " << outputPath << endl;
+        return false;
+    }
+
+    // Process one row of blocks at a time
+    for (int blockRow = 0; blockRow < noOfBlocksInRow; blockRow++)
+    {
+        // Read all blocks in this row
+        vector<vector<vector<int>>> rowBlocks(noOfBlocksInRow);
+        
+        for (int blockCol = 0; blockCol < noOfBlocksInRow; blockCol++)
+        {
+            // Construct block filename
+            string blockPath = "../data/temp2/"+name + "_" + to_string(blockRow) + "_" + to_string(blockCol) + ".csv";
+            // Read block from file
+            vector<vector<int>> block;
+            ifstream blockFile(blockPath);
+            if (!blockFile.is_open())
+            {
+                cerr << "Error opening block file: " << blockPath << endl;
+                return false;
+            }
+            cout<<"Reading block from file: "<<blockPath<<endl;
+            // Read block data
+            string line;
+            while (getline(blockFile, line))
+            {
+                vector<int> row;
+                stringstream ss(line);
+                string value;
+                while (getline(ss, value, ','))
+                {
+                    // Skip padding values
+                    try {
+                        int intValue = stoi(value);
+                        if (intValue != numeric_limits<int>::max())
+                        {
+                            row.push_back(intValue);
+                        }
+                    } catch (const std::invalid_argument& e) {
+                        cerr << "";
+                    }
+                }
+                if (!row.empty())  // Only add non-empty rows
+                {
+                    block.push_back(row);
+                }
+            }
+            blockFile.close();
+            rowBlocks[blockCol] = block;
+        }
+
+        // Write this row of blocks to the output file
+        for (int localRow = 0; localRow < blockSize; localRow++)
+        {
+            // Check if we've exceeded matrix size
+            int globalRow = blockRow * blockSize + localRow;
+            if (globalRow >= matrixSize)
+                break;
+
+            // Combine rows from all blocks in this row
+            for (int blockCol = 0; blockCol < noOfBlocksInRow; blockCol++)
+            {
+                const auto& block = rowBlocks[blockCol];
+                // Skip if we don't have this row in the block
+                if (localRow >= block.size())
+                    continue;
+                
+                const auto& blockRow = block[localRow];
+                for (int col = 0; col < blockRow.size(); col++)
+                {
+                    outputFile << blockRow[col];
+                    // Add comma if not last value in row
+                    if (blockCol < noOfBlocksInRow - 1 || col < blockRow.size() - 1)
+                    {
+                        outputFile << ",";
+                    }
+                }
+            }
+            outputFile << endl;
+        }
+    }
+    outputFile.close();
+    return true;
 }
+
+
 bool Matrix::checkAntiSymmetric(const Matrix &other) {
     // Verify matrices have compatible dimensions and block configurations
     if (matrixSize != other.matrixSize ||
@@ -417,6 +505,50 @@ bool Matrix::checkAntiSymmetric(const Matrix &other) {
                     }
                 }
             }
+        }
+    }
+    return true;
+}
+
+bool Matrix::crossTranspose(const Matrix &other) {
+    // Verify matrices have compatible dimensions and block configurations
+    if (matrixSize != other.matrixSize ||
+        blockSize != other.blockSize ||
+        noOfBlocksInRow != other.noOfBlocksInRow) {
+        cerr << "Matrix dimensions or block configurations do not match." << endl;
+        return false;
+    }
+
+    // Process blocks one pair at a time
+    for (int i = 0; i < noOfBlocksInRow; i++) {
+        for (int j = 0; j < noOfBlocksInRow; j++) {
+            // Load blocks from both matrices
+            vector<vector<int>> blockA = getBlock(i, j);
+            vector<vector<int>> blockB = other.getBlock(j, i);
+
+            if (blockA.empty() && blockB.empty()) continue;
+
+            // Transpose and swap in place
+            for (int r = 0; r < blockSize; r++) {
+                for (int c = 0; c < blockSize; c++) {  // Change 'c = r' to 'c = 0'
+                    // Calculate global positions
+                    int globalRowA = i * blockSize + r;
+                    int globalColA = j * blockSize + c;
+                    int globalRowB = j * blockSize + c;
+                    int globalColB = i * blockSize + r;
+            
+                    if (globalRowA >= matrixSize || globalColA >= matrixSize ||
+                        globalRowB >= matrixSize || globalColB >= matrixSize) 
+                        continue;
+            
+                    swap(blockA[r][c], blockB[c][r]);  // Ensures full swap
+                }
+            }            
+            
+
+            // Save blocks back to files
+            saveBlock(blockA, name + "_" + to_string(i) + "_" + to_string(j) + ".csv");
+            saveBlock(blockB, other.name + "_" + to_string(j) + "_" + to_string(i) + ".csv");
         }
     }
     return true;

@@ -39,7 +39,6 @@ void executeROTATEMATRIX()
     // ✅ Check if rotated blocks exist
     string blockPath = "../data/temp2/" + parsedQuery.rotateMatrixName + "_0_0.csv";
     ifstream blockFile(blockPath);
-    
     if (blockFile.is_open()) {
         // ✅ Determine block size (row count in first block)
         string line;

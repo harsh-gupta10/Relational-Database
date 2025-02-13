@@ -33,4 +33,5 @@ public:
   void print();
 };
 
+extern MatrixCatalogue matrixCatalogue;
 #endif // MATRIX_CATALOGUE_H
