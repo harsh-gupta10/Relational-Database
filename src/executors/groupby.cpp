@@ -114,21 +114,24 @@ bool compare(int val1, const string &op, int val2) {
     if (op == ">=") return val1 >= val2;
     return false;
 }
+bool compareRows(const vector<int>& row1, const vector<int>& row2) {
+    return row1[0] < row2[0]; // Sort based on the first attribute (DepartmentID)
+}
 
 void executeGroupBy() {
     logger.log("executeGROUPBY");
 
+    // Get the table on which GROUP BY is to be performed.
     Table *table = tableCatalogue.getTable(parsedQuery.groupByTableName);
     int groupByIndex = table->getColumnIndex(parsedQuery.groupByAttribute);
+    // For HAVING and RETURN, we assume the attribute is the same.
     int havingIndex = table->getColumnIndex(parsedQuery.havingAttribute);
-    int returnIndex = table->getColumnIndex(parsedQuery.havingAttribute);
+    int returnIndex = table->getColumnIndex(parsedQuery.returnAttribute);
 
+    // Grouping Phase: group rows by the groupBy attribute.
     unordered_map<int, vector<vector<int>>> groups;
-
-    // Cursor for table
     Cursor cursor = table->getCursor();
 
-    // Grouping Phase
     while (true) {
         vector<int> row = cursor.getNext();
         if (row.empty()) break;
@@ -137,73 +140,75 @@ void executeGroupBy() {
         groups[key].push_back(row);
     }
 
-    // Create result table
-    vector<string> columnNames = {parsedQuery.groupByAttribute, parsedQuery.returnAggregateFunc + "(" + parsedQuery.havingAttribute + ")"};
-    Table *resultantTable = new Table(parsedQuery.groupByResultRelationName, columnNames);
+    // Prepare a vector for result rows. Each row is a vector<int> where:
+    // - index 0: the groupBy attribute (e.g., DepartmentID)
+    // - index 1: the aggregated value from the RETURN clause
+    vector<vector<int>> resultRows;
 
-    // Aggregation and filtering
+    // Aggregation and Filtering Phase
     for (auto &group : groups) {
         int groupKey = group.first;
         vector<vector<int>> rows = group.second;
 
-        // Aggregation for HAVING clause
-        int havingValue = 0;
+        // Compute aggregation for HAVING clause
+        int havingAggValue = 0;
         if (parsedQuery.havingAggregateFunc == "SUM") {
-            havingValue = accumulate(rows.begin(), rows.end(), 0, [&](int sum, const vector<int> &row) {
-                return sum + row[havingIndex];
-            });
+            havingAggValue = accumulate(rows.begin(), rows.end(), 0,
+                [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; });
         } else if (parsedQuery.havingAggregateFunc == "COUNT") {
-            havingValue = rows.size();
+            havingAggValue = rows.size();
         } else if (parsedQuery.havingAggregateFunc == "AVG") {
-            havingValue = accumulate(rows.begin(), rows.end(), 0, [&](int sum, const vector<int> &row) {
-                return sum + row[havingIndex];
-            }) / rows.size();
+            havingAggValue = accumulate(rows.begin(), rows.end(), 0,
+                [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; }) / rows.size();
         } else if (parsedQuery.havingAggregateFunc == "MAX") {
-            havingValue = numeric_limits<int>::min();
-            for (const auto &row : rows) {
-                havingValue = max(havingValue, row[havingIndex]);
-            }
+            havingAggValue = numeric_limits<int>::min();
+            for (const auto &row : rows)
+                havingAggValue = max(havingAggValue, row[havingIndex]);
         } else if (parsedQuery.havingAggregateFunc == "MIN") {
-            havingValue = numeric_limits<int>::max();
-            for (const auto &row : rows) {
-                havingValue = min(havingValue, row[havingIndex]);
-            }
+            havingAggValue = numeric_limits<int>::max();
+            for (const auto &row : rows)
+                havingAggValue = min(havingAggValue, row[havingIndex]);
         }
 
         // Apply HAVING condition
-        if (!compare(havingValue, parsedQuery.havingOperator, parsedQuery.havingValue)) {
+        if (!compare(havingAggValue, parsedQuery.havingOperator, parsedQuery.havingValue))
             continue;
-        }
 
-        // Aggregation for RETURN clause
-        int returnValue = 0;
+        // Compute aggregation for RETURN clause
+        int returnAggValue = 0;
         if (parsedQuery.returnAggregateFunc == "SUM") {
-            returnValue = accumulate(rows.begin(), rows.end(), 0, [&](int sum, const vector<int> &row) {
-                return sum + row[returnIndex];
-            });
+            returnAggValue = accumulate(rows.begin(), rows.end(), 0,
+                [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; });
         } else if (parsedQuery.returnAggregateFunc == "COUNT") {
-            returnValue = rows.size();
+            returnAggValue = rows.size();
         } else if (parsedQuery.returnAggregateFunc == "AVG") {
-            returnValue = accumulate(rows.begin(), rows.end(), 0, [&](int sum, const vector<int> &row) {
-                return sum + row[returnIndex];
-            }) / rows.size();
+            returnAggValue = accumulate(rows.begin(), rows.end(), 0,
+                [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; }) / rows.size();
         } else if (parsedQuery.returnAggregateFunc == "MAX") {
-            returnValue = numeric_limits<int>::min();
-            for (const auto &row : rows) {
-                returnValue = max(returnValue, row[returnIndex]);
-            }
+            returnAggValue = numeric_limits<int>::min();
+            for (const auto &row : rows)
+                returnAggValue = max(returnAggValue, row[returnIndex]);
         } else if (parsedQuery.returnAggregateFunc == "MIN") {
-            returnValue = numeric_limits<int>::max();
-            for (const auto &row : rows) {
-                returnValue = min(returnValue, row[returnIndex]);
-            }
+            returnAggValue = numeric_limits<int>::max();
+            for (const auto &row : rows)
+                returnAggValue = min(returnAggValue, row[returnIndex]);
         }
 
-        // Add row to result table
-        vector<int> resultRow = {groupKey, returnValue};
-        resultantTable->writeRow<int>(resultRow);
+        // Store the result row: group key and aggregated return value.
+        resultRows.push_back({groupKey, returnAggValue});
     }
 
+    // Sort the result rows on the groupBy attribute (first column)
+    sort(resultRows.begin(), resultRows.end(), compareRows);
+
+    // Create the resultant table with the proper column names.
+    vector<string> columnNames = { parsedQuery.groupByAttribute, parsedQuery.returnAggregateFunc + "(" + parsedQuery.returnAttribute + ")" };
+    Table *resultantTable = new Table(parsedQuery.groupByResultRelationName, columnNames);
+
+    // Write the sorted rows into the resultant table.
+    for (const auto &row : resultRows) {
+        resultantTable->writeRow<int>(row);
+    }
     resultantTable->blockify();
     tableCatalogue.insertTable(resultantTable);
 }
