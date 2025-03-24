@@ -35,6 +35,7 @@ public:
   bool exportMatrix();
   bool checkAntiSymmetric(const Matrix &other);
   bool crossTranspose(const Matrix &other);
+  bool groupBy();
 };
 
 #endif // MATRIX_H  // End of include guard

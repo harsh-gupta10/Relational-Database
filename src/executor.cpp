@@ -23,6 +23,7 @@ void executeCommand(){
         case CHECKANTISYM: executeCheckAntiSymmetric(); break;
         case EXPORT_MATRIX: executeEXPORTMATRIX(); break;
         case CROSSTRANSPOSE: executeCROSSTRANSPOSE(); break;
+        case GROUPBY: executeGroupBy(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 

@@ -23,7 +23,9 @@ enum QueryType
     CHECKANTISYM, // Added CHECKANTISYM
     EXPORT_MATRIX, // Added EXPORT_MATRIX
     CROSSTRANSPOSE, // Added CROSSTRANSPOSE
-    UNDETERMINED
+    GROUPBY,
+    UNDETERMINED,
+
 };
 
 enum BinaryOperator
@@ -102,6 +104,25 @@ public:
     string rotateMatrixName = ""; // Added rotateMatrixName
     string checkAntiSymmetricMatrixName1 = ""; // Added checkAntiSymmetricMatrixName
     string checkAntiSymmetricMatrixName2 = ""; // Added checkAntiSymmetricMatrixName
+    string groupByResultRelationName = "";
+    string groupByAttribute = "";
+    string groupByTableName = "";
+    string havingAggregateFunc = "";
+    string havingAttribute = "";
+    string havingOperator = "";
+    int havingValue = 0;
+    string returnAggregateFunc = "";
+    string returnAttribute = "";
+    string havingRelationName = "";
+    string returnRelationName = "";
+    string havingColumnName = "";
+    string returnColumnName = "";
+    string havingClause = "";
+    string returnClause = "";
+    string groupByRelationName = "";
+
+
+
     ParsedQuery();
     void clear();
 };
@@ -132,3 +153,4 @@ bool syntacticParseCheckAntiSymmetric();
 bool syntacticParseROTATEMATRIX();
 bool syntacticParseEXPORTMATRIX();
 bool syntacticParseCROSSTRANSPOSEMATRIX();
+bool syntacticParseGROUPBY();
