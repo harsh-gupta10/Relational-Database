@@ -64,73 +64,71 @@ bool semanticParseJOIN()
     return true;
 }
 
-int hashFunction(int key,int num_of_partitions)
-{
-    return key%num_of_partitions;
+#include <unordered_map>
+#include <vector>
+
+int hashFunction(int key, int num_of_partitions) {
+    return hash<int>{}(key) % num_of_partitions; // Better hashing to reduce collisions
 }
 
-void executeJOIN()
-{
+void executeJOIN() {
     logger.log("executeJOIN");
-    // Arbitrary, can be changed
-    int num_of_partitions=32;
+
+    int num_of_partitions = 32; 
+
     Table *table1 = tableCatalogue.getTable(parsedQuery.joinFirstRelationName);
     Table *table2 = tableCatalogue.getTable(parsedQuery.joinSecondRelationName);
-    // Get the columns to be joined
+
+    // Get join column indices
     int column1Index = table1->getColumnIndex(parsedQuery.joinFirstColumnName);
     int column2Index = table2->getColumnIndex(parsedQuery.joinSecondColumnName);
-    // Generate new column names for the resultant table(columns of table 1 followed by columns of table 2) except the columns to be joined
-    vector<string> columnNames;
-    columnNames.insert(columnNames.end(), table1->columns.begin(), table1->columns.end());
+
+    // Generate resultant table column names (all columns from both tables)
+    vector<string> columnNames = table1->columns;
     columnNames.insert(columnNames.end(), table2->columns.begin(), table2->columns.end());
-    // Create new table
+
+    // Create result table
     Table *resultantTable = new Table(parsedQuery.joinResultRelationName, columnNames);
-    // Get cursors for both tables
-    Cursor cursor=table1->getCursor();
-    Cursor cursor2=table2->getCursor();
-    // Hashing for table 1
-    unordered_map<int,vector<vector<int>>> hashTable;
-    while(true)
-    {
-        vector<int> row = cursor.getNext();
-        if(row.empty())
-        {
-            break;
-        }
-        int key=row[column1Index];
-        int partition=hashFunction(key,num_of_partitions);
+
+    // Cursor for table1
+    Cursor cursor1 = table1->getCursor();
+
+    // Hash table for table1 (assuming table1 is smaller)
+    unordered_map<int, vector<vector<int>>> hashTable;
+
+    // Build phase: Store table1 rows in the hash table
+    while (true) {
+        vector<int> row = cursor1.getNext();
+        if (row.empty()) break;
+
+        int key = row[column1Index];
+        int partition = hashFunction(key, num_of_partitions);
         hashTable[partition].push_back(row);
     }
-    // Hashing for table 2
-    unordered_map<int,vector<vector<int>>> hashTable2;
-    while(true)
-    {
+
+    Cursor cursor2 = table2->getCursor();
+
+    // Probe phase: Stream table2 and find matches
+    while (true) {
         vector<int> row = cursor2.getNext();
-        if(row.empty())
-        {
-            break;
-        }
-        int key=row[column2Index];
-        int partition=hashFunction(key,num_of_partitions);
-        hashTable2[partition].push_back(row);
-    }
-    // Join the tables
-    for(int i=0;i<num_of_partitions;i++)
-    {
-        for(auto row1:hashTable[i])
-        {
-            for(auto row2:hashTable2[i])
-            {
-                vector<int> newRow;
-                newRow.insert(newRow.end(),row1.begin(),row1.end());
-                newRow.insert(newRow.end(),row2.begin(),row2.end());
-                resultantTable->writeRow<int>(newRow);
+        if (row.empty()) break;
+
+        int key = row[column2Index];
+        int partition = hashFunction(key, num_of_partitions);
+
+        // Check if this partition exists in hashTable
+        if (hashTable.find(partition) != hashTable.end()) {
+            for (auto &row1 : hashTable[partition]) {
+                // Ensure actual key match (avoid false positives from hash collisions)
+                if (row1[column1Index] == key) {
+                    vector<int> newRow = row1;
+                    newRow.insert(newRow.end(), row.begin(), row.end()); // Append full row2
+                    resultantTable->writeRow<int>(newRow);
+                }
             }
         }
     }
-    // Blockify the resultant table
     resultantTable->blockify();
-    // Add the table to the table catalogue
     tableCatalogue.insertTable(resultantTable);
     return;
 }
