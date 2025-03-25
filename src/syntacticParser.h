@@ -102,6 +102,8 @@ public:
     string rotateMatrixName = ""; // Added rotateMatrixName
     string checkAntiSymmetricMatrixName1 = ""; // Added checkAntiSymmetricMatrixName
     string checkAntiSymmetricMatrixName2 = ""; // Added checkAntiSymmetricMatrixName
+    vector<string> sortColumnNames;
+    vector<bool> sortingDirection; // true for ASC, false for DESC
     ParsedQuery();
     void clear();
 };

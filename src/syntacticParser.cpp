@@ -7,8 +7,8 @@ bool syntacticParse()
 
     if (tokenizedQuery.size() < 2)
     {
-        cout << "SYNTAX ERROR" << endl;
-        return false;
+      cout << "SYNTAX ERROR syntactic 1" << endl;
+      return false;
     }
 
     if (possibleQueryType == "CLEAR")
@@ -58,13 +58,15 @@ bool syntacticParse()
         return syntacticParseCROSSTRANSPOSEMATRIX();
     else if(possibleQueryType == "SOURCE")
         return syntacticParseSOURCE();
+    else if (possibleQueryType == "SORT")
+      return syntacticParseSORT();
     else
     {
         string resultantRelationName = possibleQueryType;
         if (tokenizedQuery[1] != "<-" || tokenizedQuery.size() < 3)
         {
-            cout << "SYNTAX ERROR" << endl;
-            return false;
+          cout << "SYNTAX ERROR syntactic 2" << endl;
+          return false;
         }
         possibleQueryType = tokenizedQuery[2];
         if (possibleQueryType == "PROJECT")
@@ -77,12 +79,10 @@ bool syntacticParse()
             return syntacticParseCROSS();
         else if (possibleQueryType == "DISTINCT")
             return syntacticParseDISTINCT();
-        else if (possibleQueryType == "SORT")
-            return syntacticParseSORT();
         else
         {
-            cout << "SYNTAX ERROR" << endl;
-            return false;
+          cout << "SYNTAX ERROR syntactic 3" << endl;
+          return false;
         }
     }
     return false;

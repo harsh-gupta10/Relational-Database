@@ -5,7 +5,7 @@ using namespace std;
 
 float BLOCK_SIZE = 1;
 uint BLOCK_COUNT = 2;
-uint PRINT_COUNT = 20;
+uint PRINT_COUNT = 2000;
 Logger logger;
 vector<string> tokenizedQuery;
 ParsedQuery parsedQuery;
@@ -60,7 +60,7 @@ int main(void)
 
         if (tokenizedQuery.size() == 1)
         {
-            cout << "SYNTAX ERROR" << endl;
+            cout << "SYNTAX ERROR server.cpp" << endl;
             continue;
         }
 

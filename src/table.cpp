@@ -334,4 +334,10 @@ int Table::getColumnIndex(string columnName)
         if (this->columns[columnCounter] == columnName)
             return columnCounter;
     }
+    return 0;
+}
+
+vector<string> Table::getColumnNames()
+{
+  return this->columns;
 }
