@@ -68,7 +68,11 @@ bool syntacticParse()
           cout << "SYNTAX ERROR syntactic 2" << endl;
           return false;
         }
-        possibleQueryType = tokenizedQuery[2];
+
+        if (tokenizedQuery[2] == "GROUP" && tokenizedQuery[3] == "BY")
+            possibleQueryType = "GROUP BY";
+        else
+            possibleQueryType = tokenizedQuery[2];
         if (possibleQueryType == "PROJECT")
             return syntacticParsePROJECTION();
         else if (possibleQueryType == "SELECT")
@@ -79,6 +83,10 @@ bool syntacticParse()
             return syntacticParseCROSS();
         else if (possibleQueryType == "DISTINCT")
             return syntacticParseDISTINCT();
+        else if (possibleQueryType == "GROUP BY")
+            return syntacticParseGROUPBY();
+        // else if (possibleQueryType == "SORT")
+        //     return syntacticParseSORT();    MERGE
         else
         {
           cout << "SYNTAX ERROR syntactic 3" << endl;
@@ -145,6 +153,15 @@ void ParsedQuery::clear()
     this->sortRelationName = "";
 
     this->sourceFileName = "";
+    this->groupByResultRelationName = "";
+    this->groupByAttribute = "";
+    this->groupByTableName = "";
+    this->havingAggregateFunc = "";
+    this->havingAttribute = "";
+    this->havingOperator = "";
+    this->havingValue = 0;
+
+
 }
 
 /**

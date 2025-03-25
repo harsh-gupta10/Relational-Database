@@ -23,6 +23,7 @@ bool semanticParse(){
         case CHECKANTISYM: return semanticParseCheckAntiSymmetric();
         case EXPORT_MATRIX: return semanticParseEXPORTMATRIX();
         case CROSSTRANSPOSE: return semanticParseCROSSTRANSPOSEMATRIX();
+        case GROUPBY: return semanticParseGroupBy();
 
         default: cout<<"SEMANTIC ERROR"<<endl;
     }

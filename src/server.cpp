@@ -29,7 +29,7 @@ int main(void)
     system("rm -rf ../data/temp2");
     system("mkdir ../data/temp");
     system("mkdir ../data/temp2");
-
+    // cout <<"hi"<<endl;
     while(!cin.eof())
     {
         cout << "\n> ";
