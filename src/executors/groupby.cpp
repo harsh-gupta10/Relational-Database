@@ -104,6 +104,11 @@ bool semanticParseGroupBy() {
 #include <functional>
 #include <numeric>
 #include <cmath>
+#include "matrix.h"
+#include "matrixCatalogue.h"
+#include "global.h"
+#include "bits/stdc++.h"
+using namespace std;
 
 bool compare(int val1, const string &op, int val2) {
     if (op == "==") return val1 == val2;
@@ -114,98 +119,214 @@ bool compare(int val1, const string &op, int val2) {
     if (op == ">=") return val1 >= val2;
     return false;
 }
+
+// Structure to hold intermediate aggregate values per group.
+struct AggData {
+    long long sum_having;
+    long long sum_return;
+    int count;
+    int min_having;
+    int max_having;
+    int min_return;
+    int max_return;
+    bool init;
+    AggData() : sum_having(0), sum_return(0), count(0),
+                min_having(numeric_limits<int>::max()), max_having(numeric_limits<int>::min()),
+                min_return(numeric_limits<int>::max()), max_return(numeric_limits<int>::min()),
+                init(false) {}
+};
+
+
 bool compareRows(const vector<int>& row1, const vector<int>& row2) {
     return row1[0] < row2[0]; // Sort based on the first attribute (DepartmentID)
 }
 
+
+#include "global.h"
+
+/**
+ * @brief Executes the GROUP BY query with HAVING clause using 10 blocks at a time.
+ */
 void executeGroupBy() {
     logger.log("executeGROUPBY");
 
-    // Get the table on which GROUP BY is to be performed.
+    // Configuration for external memory processing
+    const int MAX_BLOCKS = 10;             // Limit memory usage to 10 blocks
+    const int NUM_PARTITIONS = 10;         // Number of partitions
+
+    // Get the table
     Table *table = tableCatalogue.getTable(parsedQuery.groupByTableName);
     int groupByIndex = table->getColumnIndex(parsedQuery.groupByAttribute);
-    // For HAVING and RETURN, we assume the attribute is the same.
     int havingIndex = table->getColumnIndex(parsedQuery.havingAttribute);
     int returnIndex = table->getColumnIndex(parsedQuery.returnAttribute);
 
-    // Grouping Phase: group rows by the groupBy attribute.
-    unordered_map<int, vector<vector<int>>> groups;
+    // Partition management
+    vector<int> partitionFileCounters(NUM_PARTITIONS, 0);
+    vector<vector<string>> partitionFiles(NUM_PARTITIONS);
+
+    // First Pass: Partition the data in 10-block batches
     Cursor cursor = table->getCursor();
-
     while (true) {
-        vector<int> row = cursor.getNext();
-        if (row.empty()) break;
+        vector<vector<int>> batchRows;
 
-        int key = row[groupByIndex];
-        groups[key].push_back(row);
+        // Read the next batch of 10 blocks
+        for (int i = 0; i < MAX_BLOCKS; ++i) {
+            vector<int> row = cursor.getNext();
+            if (row.empty()) break;
+            batchRows.push_back(row);
+        }
+
+        if (batchRows.empty()) break;
+
+        // Partitioning phase
+        unordered_map<int, vector<vector<int>>> partitionBuffers[NUM_PARTITIONS];
+
+        for (const auto &row : batchRows) {
+            int key = row[groupByIndex];
+            int partition = std::abs(static_cast<int>(hash<int>{}(key) % NUM_PARTITIONS));
+
+            // Add row to partition buffer
+            partitionBuffers[partition][key].push_back(row);
+
+            // Write to disk when buffer limit reaches table->maxRowsPerBlock
+            if (partitionBuffers[partition][key].size() >= table->maxRowsPerBlock) {
+                string filename = "../data/temp/groupby_" + to_string(partition) + 
+                                  "_" + to_string(partitionFileCounters[partition]++) + ".csv";
+                partitionFiles[partition].push_back(filename);
+
+                ofstream file(filename, ios::out | ios::app);
+                for (const auto &groupRow : partitionBuffers[partition][key]) {
+                    for (size_t i = 0; i < groupRow.size(); ++i) {
+                        file << groupRow[i];
+                        if (i < groupRow.size() - 1) file << ",";
+                    }
+                    file << "\n";
+                }
+                file.close();
+
+                // Clear the buffer
+                partitionBuffers[partition][key].clear();
+            }
+        }
+
+        // Flush remaining buffers
+        for (int p = 0; p < NUM_PARTITIONS; ++p) {
+            for (auto &buffer : partitionBuffers[p]) {
+                if (!buffer.second.empty()) {
+                    string filename = "../data/temp/groupby_" + to_string(p) + 
+                                      "_" + to_string(partitionFileCounters[p]++) + ".csv";
+                    partitionFiles[p].push_back(filename);
+
+                    ofstream file(filename, ios::out | ios::app);
+                    for (const auto &groupRow : buffer.second) {
+                        for (size_t i = 0; i < groupRow.size(); ++i) {
+                            file << groupRow[i];
+                            if (i < groupRow.size() - 1) file << ",";
+                        }
+                        file << "\n";
+                    }
+                    file.close();
+                }
+            }
+        }
     }
 
-    // Prepare a vector for result rows. Each row is a vector<int> where:
-    // - index 0: the groupBy attribute (e.g., DepartmentID)
-    // - index 1: the aggregated value from the RETURN clause
+    // Prepare result storage
     vector<vector<int>> resultRows;
 
-    // Aggregation and Filtering Phase
-    for (auto &group : groups) {
-        int groupKey = group.first;
-        vector<vector<int>> rows = group.second;
+    // Second Pass: Process each partition within memory constraints
+    for (int p = 0; p < NUM_PARTITIONS; ++p) {
+        if (partitionFiles[p].empty()) continue;
 
-        // Compute aggregation for HAVING clause
-        int havingAggValue = 0;
-        if (parsedQuery.havingAggregateFunc == "SUM") {
-            havingAggValue = accumulate(rows.begin(), rows.end(), 0,
-                [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; });
-        } else if (parsedQuery.havingAggregateFunc == "COUNT") {
-            havingAggValue = rows.size();
-        } else if (parsedQuery.havingAggregateFunc == "AVG") {
-            havingAggValue = accumulate(rows.begin(), rows.end(), 0,
-                [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; }) / rows.size();
-        } else if (parsedQuery.havingAggregateFunc == "MAX") {
-            havingAggValue = numeric_limits<int>::min();
-            for (const auto &row : rows)
-                havingAggValue = max(havingAggValue, row[havingIndex]);
-        } else if (parsedQuery.havingAggregateFunc == "MIN") {
-            havingAggValue = numeric_limits<int>::max();
-            for (const auto &row : rows)
-                havingAggValue = min(havingAggValue, row[havingIndex]);
+        // For each partition, process files in blocks
+        for (const auto &file : partitionFiles[p]) {
+            // Read file contents
+            ifstream inputFile(file);
+            vector<vector<int>> partitionData;
+            string line;
+            while (getline(inputFile, line)) {
+                vector<int> row;
+                stringstream ss(line);
+                string cell;
+                while (getline(ss, cell, ',')) {
+                    row.push_back(stoi(cell));
+                }
+                partitionData.push_back(row);
+            }
+            inputFile.close();
+
+            // Group and aggregate within this partition
+            unordered_map<int, vector<vector<int>>> groups;
+            for (const auto &row : partitionData) {
+                int key = row[groupByIndex];
+                groups[key].push_back(row);
+            }
+
+            // Process each group
+            for (auto &group : groups) {
+                int groupKey = group.first;
+                vector<vector<int>> &rows = group.second;
+
+                // Compute HAVING aggregate
+                int havingAggValue = 0;
+                if (parsedQuery.havingAggregateFunc == "SUM") {
+                    havingAggValue = accumulate(rows.begin(), rows.end(), 0,
+                        [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; });
+                } else if (parsedQuery.havingAggregateFunc == "COUNT") {
+                    havingAggValue = rows.size();
+                } else if (parsedQuery.havingAggregateFunc == "AVG") {
+                    havingAggValue = accumulate(rows.begin(), rows.end(), 0,
+                        [&](int sum, const vector<int> &row) { return sum + row[havingIndex]; }) / rows.size();
+                } else if (parsedQuery.havingAggregateFunc == "MAX") {
+                    havingAggValue = numeric_limits<int>::min();
+                    for (const auto &row : rows)
+                        havingAggValue = max(havingAggValue, row[havingIndex]);
+                } else if (parsedQuery.havingAggregateFunc == "MIN") {
+                    havingAggValue = numeric_limits<int>::max();
+                    for (const auto &row : rows)
+                        havingAggValue = min(havingAggValue, row[havingIndex]);
+                }
+
+                // Apply HAVING condition
+                if (!compare(havingAggValue, parsedQuery.havingOperator, parsedQuery.havingValue))
+                    continue;
+
+                // Compute RETURN aggregate
+                int returnAggValue = 0;
+                if (parsedQuery.returnAggregateFunc == "SUM") {
+                    returnAggValue = accumulate(rows.begin(), rows.end(), 0,
+                        [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; });
+                } else if (parsedQuery.returnAggregateFunc == "COUNT") {
+                    returnAggValue = rows.size();
+                } else if (parsedQuery.returnAggregateFunc == "AVG") {
+                    returnAggValue = accumulate(rows.begin(), rows.end(), 0,
+                        [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; }) / rows.size();
+                } else if (parsedQuery.returnAggregateFunc == "MAX") {
+                    returnAggValue = numeric_limits<int>::min();
+                    for (const auto &row : rows)
+                        returnAggValue = max(returnAggValue, row[returnIndex]);
+                } else if (parsedQuery.returnAggregateFunc == "MIN") {
+                    returnAggValue = numeric_limits<int>::max();
+                    for (const auto &row : rows)
+                        returnAggValue = min(returnAggValue, row[returnIndex]);
+                }
+
+                // Store result row
+                resultRows.push_back({groupKey, returnAggValue});
+            }
         }
-
-        // Apply HAVING condition
-        if (!compare(havingAggValue, parsedQuery.havingOperator, parsedQuery.havingValue))
-            continue;
-
-        // Compute aggregation for RETURN clause
-        int returnAggValue = 0;
-        if (parsedQuery.returnAggregateFunc == "SUM") {
-            returnAggValue = accumulate(rows.begin(), rows.end(), 0,
-                [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; });
-        } else if (parsedQuery.returnAggregateFunc == "COUNT") {
-            returnAggValue = rows.size();
-        } else if (parsedQuery.returnAggregateFunc == "AVG") {
-            returnAggValue = accumulate(rows.begin(), rows.end(), 0,
-                [&](int sum, const vector<int> &row) { return sum + row[returnIndex]; }) / rows.size();
-        } else if (parsedQuery.returnAggregateFunc == "MAX") {
-            returnAggValue = numeric_limits<int>::min();
-            for (const auto &row : rows)
-                returnAggValue = max(returnAggValue, row[returnIndex]);
-        } else if (parsedQuery.returnAggregateFunc == "MIN") {
-            returnAggValue = numeric_limits<int>::max();
-            for (const auto &row : rows)
-                returnAggValue = min(returnAggValue, row[returnIndex]);
-        }
-
-        // Store the result row: group key and aggregated return value.
-        resultRows.push_back({groupKey, returnAggValue});
     }
 
     // Sort the result rows on the groupBy attribute (first column)
     sort(resultRows.begin(), resultRows.end(), compareRows);
 
-    // Create the resultant table with the proper column names.
-    vector<string> columnNames = { parsedQuery.groupByAttribute, parsedQuery.returnAggregateFunc + "(" + parsedQuery.returnAttribute + ")" };
+    // Create the resultant table with proper column names
+    vector<string> columnNames = { 
+        parsedQuery.groupByAttribute, 
+        parsedQuery.returnAggregateFunc + "(" + parsedQuery.returnAttribute + ")" 
+    };
     Table *resultantTable = new Table(parsedQuery.groupByResultRelationName, columnNames);
 
-    // Write the sorted rows into the resultant table.
     for (const auto &row : resultRows) {
         resultantTable->writeRow<int>(row);
     }
