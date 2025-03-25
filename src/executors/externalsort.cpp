@@ -87,7 +87,7 @@ void ExternalSort::writeBlockToFile(ofstream &file, const vector<vector<int>> &b
 
 void ExternalSort::performExternalSort()
 {
-  logger.log("ExternalSort::performExternalSort");
+  // cout<<("ExternalSort::performExternalSort")<<endl;
 
   // Vector to store temporary run files
   vector<string> runFiles;
@@ -270,10 +270,19 @@ void ExternalSort::performExternalSort()
   }
 
   // Final step: Replace original table with sorted table
+
   if (!runFiles.empty())
   {
-    // Read final sorted file and update table
+    // DEBUG: Add logging to track the final sorted file
+    // cout<<("Final sorted file: " + runFiles[0])<<endl;
     ifstream finalSortedFile(runFiles[0]);
+
+    // DEBUG: Check if file is open
+    if (!finalSortedFile.is_open())
+    {
+      cout<<("ERROR: Unable to open final sorted file")<<endl;
+      return;
+    }
 
     // Reset table blocks and statistics
     table->blockCount = 0;
@@ -282,6 +291,9 @@ void ExternalSort::performExternalSort()
     table->distinctValuesPerColumnCount.assign(table->columnCount, 0);
     table->rowCount = 0;
 
+    // DEBUG: Add file content verification
+    vector<vector<int>> debugFileContents;
+
     // Prepare to write sorted rows back to pages
     vector<int> pageRow(table->columnCount, 0);
     vector<vector<int>> rowsInPage(table->maxRowsPerBlock, pageRow);
@@ -289,12 +301,17 @@ void ExternalSort::performExternalSort()
 
     // Read and write sorted rows
     vector<int> row(table->columnCount);
+    int rowReadCount = 0;
     while (finalSortedFile >> row[0])
     {
       for (int i = 1; i < table->columnCount; ++i)
       {
         finalSortedFile >> row[i];
       }
+
+      // DEBUG: Log row reading
+      rowReadCount++;
+      debugFileContents.push_back(row);
 
       // Copy row to page
       for (int columnCounter = 0; columnCounter < table->columnCount; columnCounter++)
@@ -324,11 +341,25 @@ void ExternalSort::performExternalSort()
       table->rowsPerBlockCount.emplace_back(pageCounter);
     }
 
+    // DEBUG: Log read rows and file contents
+    // cout<<("Total rows read from sorted file: " + to_string(rowReadCount))<<endl;
+    // cout<<("Rows in sorted file contents:")<<endl;
+    // for (const auto &debugRow : debugFileContents)
+    // {
+    //   std::stringstream ss;
+    //   for (int val : debugRow)
+    //   {
+    //     ss << val << " ";
+    //   }
+    //   cout<<(ss.str())<<endl;
+    // }
+
     // Clean up temporary files
     cleanupTempFiles(runFiles);
+    bufferManager.clearPool();
   }
 
-  // Optional: Print the sorted table to confirm
+  // Print table to confirm sorting
   table->print();
 }
 

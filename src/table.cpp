@@ -219,23 +219,57 @@ void Table::renameColumn(string fromColumnName, string toColumnName)
  */
 void Table::print()
 {
-    logger.log("Table::print");
-    uint count = min((long long)PRINT_COUNT, this->rowCount);
+  // cout << "DEBUG: Printing Table" << endl;
+  // cout << "Table Name: " << this->tableName << endl;
+  // cout << "Total Rows: " << this->rowCount << endl;
+  // cout << "Block Count: " << this->blockCount << endl;
+  // cout << "Rows per Block: ";
+  for (auto count : this->rowsPerBlockCount)
+  {
+    cout << count << " ";
+  }
+  cout << endl;
 
-    //print headings
-    this->writeRow(this->columns, cout);
+  uint count = min((long long)PRINT_COUNT, this->rowCount);
 
-    Cursor cursor(this->tableName, 0);
-    vector<int> row;
-    for (int rowCounter = 0; rowCounter < count; rowCounter++)
-    {
-        row = cursor.getNext();
-        this->writeRow(row, cout);
-    }
-    printRowCount(this->rowCount);
+  // Print headings
+  // this->writeRow(this->columns, cout);
+
+  // Comprehensive sorting verification
+  vector<vector<int>> allRows;
+
+  Cursor cursor(this->tableName, 0);
+  vector<int> row;
+  int rowCounter = 0;
+
+  while (rowCounter < count)
+  {
+    row = cursor.getNext();
+
+    // Break if no more rows
+    if (row.empty())
+      break;
+
+    // Capture and print row
+    allRows.push_back(row);
+    // this->writeRow(row, cout);
+
+    rowCounter++;
+  }
+
+  // Verify sorting
+  // cout << "\nDEBUG: Entire Captured Rows:" << endl;
+  // for (const auto &capturedRow : allRows)
+  // {
+  //   for (int val : capturedRow)
+  //   {
+  //     cout << val << " ";
+  //   }
+  //   cout << endl;
+  // }
+
+  printRowCount(this->rowCount);
 }
-
-
 
 /**
  * @brief This function returns one row of the table using the cursor object. It

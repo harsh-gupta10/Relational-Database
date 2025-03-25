@@ -118,3 +118,13 @@ void BufferManager::deleteFile(string tableName, int pageIndex)
     string fileName = "../data/temp/"+tableName + "_Page" + to_string(pageIndex);
     this->deleteFile(fileName);
 }
+
+/**
+ * @brief Clears the pool of table.
+ */
+void BufferManager::clearPool()
+{
+  // cout << "DEBUG: Clearing Buffer Pool" << endl;
+  // Clear all pages from the pool
+  this->pages.clear();
+}

@@ -81,7 +81,7 @@ bool semanticParseSORT()
   logger.log("semanticParseSORT");
 
   // Check if table exists
-  cout << "sortRelationName: " << parsedQuery.sortRelationName << endl;
+  // cout << "sortRelationName: " << parsedQuery.sortRelationName << endl;
 
   if (!tableCatalogue.isTable(parsedQuery.sortRelationName))
   {
