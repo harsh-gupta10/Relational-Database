@@ -88,11 +88,6 @@
 
 
 
-### GROUP BY
-
-- Implements grouping operations to aggregate data based on specified keys.
-- Supports various aggregation functions and optimizes memory usage during processing.
-
 ## Contribution
 
 - **Harsh Gupta**: OrderBy working, resolved merge conflicts, and sorting implementation.
