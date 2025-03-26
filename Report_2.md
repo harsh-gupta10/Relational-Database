@@ -27,6 +27,35 @@
 - The `executeORDERBY` function retrieves the specified source table and utilizes the `ExternalSort` class to perform the ordering operation on the data.
 - The `ExternalSort::performOrderBy` method creates a new table with the same structure as the original table and sorts the data based on the specified column and direction, writing the results to the new table.
 
+### Group By
+
+- Implements grouping and aggregation operations on large datasets
+- Processes data in batches of 10 blocks to ensure efficient memory usage
+- Utilizes external memory processing to handle memory constraints
+- Uses hash-based partitioning for data distribution
+- Stores intermediate results in temporary files
+
+- Supports multiple aggregation functions:
+    - Sum
+    - Count
+    - Average
+    - Maximum
+    - Minimum
+
+- Provides advanced filtering through HAVING clause
+    - Applies aggregate function first
+    - Compares result against specified conditions
+    - Filters groups based on defined criteria
+
+- Performs comprehensive result processing:
+    - Sorts results by group key
+    - Writes processed data to resultant table
+    - Automatically cleans up temporary files after processing
+
+- Designed for scalable and memory-efficient data aggregation
+- Supports complex querying across large datasets
+- Ensures optimal performance through strategic data handling
+
 ### JOIN
 - The syntax for the `JOIN` operation is:
   ```
@@ -67,5 +96,5 @@
 ## Contribution
 
 - **Harsh Gupta**: OrderBy working, resolved merge conflicts, and sorting implementation.
-- **Aditya Garg**: GroupBy corrections and completed GroupBy functionality.
+- **Aditya Garg**: Completed GroupBy functionality and related functionalities.
 - **Ishan Gupta**: Completed partition hash join and related functionalities.
