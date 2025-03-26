@@ -28,9 +28,36 @@
 - The `ExternalSort::performOrderBy` method creates a new table with the same structure as the original table and sorts the data based on the specified column and direction, writing the results to the new table.
 
 ### JOIN
+- The syntax for the `JOIN` operation is:
+  ```
+  R <- JOIN relation_name1, relation_name2 ON column_name1 , column_name2
+  ```
+- `syntacticParseJOIN()` ensures correct command format by verifying:
+  - The presence of exactly 8 tokens.
+  - The presence of the `ON` keyword at the correct position.
+  - Extraction of result relation name, source relation names, and join column names.
 
-- Implements join operations to combine datasets based on common keys.
-- Supports various join types (inner, outer, etc.) and optimizes performance for large datasets.
+- `semanticParseJOIN()` validates the join operation by checking:
+  - The resultant relation does not already exist.
+  - Both source tables exist in the catalogue.
+  - The specified columns exist in their respective tables.
+
+- The `executeJOIN()` function follows a **partitioned hash join** approach:
+  1. **Partitioning Phase:**
+     - The data from both relations is split into partitions using a hash function applied to the join keys.
+     - Data is written to temporary files when a partition buffer reaches its capacity.
+  2. **Joining Phase:**
+     - For each partition, corresponding blocks from both tables are loaded.
+     - A hash table is built for the first table's partition.
+     - The second table's partition is scanned, and matches are joined with the hash table entries.
+  3. **Result Storage:**
+     - The final joined rows are written to the resultant table.
+     - Temporary files are removed after processing.
+     - The resultant table is blockified and inserted into the catalogue.
+  4. **Sorting the Result:**
+     - External sorting is performed on the resultant table using `ExternalSort`.
+
+
 
 ### GROUP BY
 
