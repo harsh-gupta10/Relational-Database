@@ -1,4 +1,5 @@
 #include "global.h"
+#include "externalsort.h"
 /**
  * @brief 
  * SYNTAX: R <- JOIN relation_name1, relation_name2 ON column_name1 , column_name2
@@ -252,6 +253,9 @@ void executeJOIN() {
     
     resultantTable->blockify();
     tableCatalogue.insertTable(resultantTable);
+    // Sort the resultant table
+    ExternalSort externalsort(resultantTable,{parsedQuery.joinFirstColumnName,parsedQuery.joinSecondColumnName},{true,true});
+    externalsort.performExternalSort();
 }
 
 
