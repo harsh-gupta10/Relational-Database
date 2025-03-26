@@ -48,6 +48,10 @@ public:
   // Main external sort method
   void performExternalSort();
 
+  void performOrderBy(const string &resultTableName,
+                      const string &sortColumn,
+                      bool isAscending);
+
   // Clean up temporary files
   void cleanupTempFiles(const vector<string> &tempFiles);
 };

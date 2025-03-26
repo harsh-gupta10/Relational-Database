@@ -60,6 +60,8 @@ bool syntacticParse()
         return syntacticParseSOURCE();
     else if (possibleQueryType == "SORT")
       return syntacticParseSORT();
+    else if (possibleQueryType == "ORDERBY")
+      return syntacticParseORDERBY();
     else
     {
         string resultantRelationName = possibleQueryType;
@@ -71,8 +73,13 @@ bool syntacticParse()
 
         if (tokenizedQuery[2] == "GROUP" && tokenizedQuery[3] == "BY")
             possibleQueryType = "GROUP BY";
-        else
-            possibleQueryType = tokenizedQuery[2];
+        else if (tokenizedQuery[2] == "ORDER" && tokenizedQuery[3] == "BY")
+            possibleQueryType = "ORDER BY";
+        else 
+        {
+          possibleQueryType = tokenizedQuery[2];
+        }
+
         if (possibleQueryType == "PROJECT")
             return syntacticParsePROJECTION();
         else if (possibleQueryType == "SELECT")
@@ -85,6 +92,8 @@ bool syntacticParse()
             return syntacticParseDISTINCT();
         else if (possibleQueryType == "GROUP BY")
             return syntacticParseGROUPBY();
+        else if (possibleQueryType == "ORDER BY")
+          return syntacticParseORDERBY();
         // else if (possibleQueryType == "SORT")
         //     return syntacticParseSORT();    MERGE
         else

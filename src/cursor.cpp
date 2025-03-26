@@ -24,11 +24,11 @@ vector<int> Cursor::getNext()
   vector<int> result = this->page.getRow(this->pagePointer);
 
   // cout << "DEBUG: Row retrieved: ";
-  for (int val : result)
-  {
-    cout << val << " ";
-  }
-  cout << endl;
+  // for (int val : result)
+  // {
+  //   cout << val << " ";
+  // }
+  // cout << endl;
 
   this->pagePointer++;
 

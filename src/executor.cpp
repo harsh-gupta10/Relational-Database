@@ -24,6 +24,7 @@ void executeCommand(){
         case EXPORT_MATRIX: executeEXPORTMATRIX(); break;
         case CROSSTRANSPOSE: executeCROSSTRANSPOSE(); break;
         case GROUPBY: executeGroupBy(); break;
+        case ORDERBY: executeORDERBY(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 

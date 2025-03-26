@@ -24,7 +24,7 @@ bool semanticParse(){
         case EXPORT_MATRIX: return semanticParseEXPORTMATRIX();
         case CROSSTRANSPOSE: return semanticParseCROSSTRANSPOSEMATRIX();
         case GROUPBY: return semanticParseGroupBy();
-
+        case ORDERBY: return semanticParseORDERBY();
         default: cout<<"SEMANTIC ERROR"<<endl;
     }
 

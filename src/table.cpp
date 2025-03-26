@@ -259,14 +259,14 @@ void Table::print()
 
   // Verify sorting
   // cout << "\nDEBUG: Entire Captured Rows:" << endl;
-  // for (const auto &capturedRow : allRows)
-  // {
-  //   for (int val : capturedRow)
-  //   {
-  //     cout << val << " ";
-  //   }
-  //   cout << endl;
-  // }
+  for (const auto &capturedRow : allRows)
+  {
+    for (int val : capturedRow)
+    {
+      cout << val << " ";
+    }
+    cout << endl;
+  }
 
   printRowCount(this->rowCount);
 }

@@ -3,28 +3,29 @@ using namespace std;
 
 enum QueryType
 {
-    CLEAR,
-    CROSS,
-    DISTINCT,
-    EXPORT,
-    INDEX,
-    JOIN,
-    LIST,
-    LOAD,
-    PRINT,
-    PROJECTION,
-    RENAME,
-    SELECTION,
-    SORT,
-    SOURCE,
-    LOAD_MATRIX, // Added LOAD_MATRIX
-    PRINT_MATRIX,
-    ROTATE_MATRIX, // Added ROTATE_MATRIX
-    CHECKANTISYM, // Added CHECKANTISYM
-    EXPORT_MATRIX, // Added EXPORT_MATRIX
-    CROSSTRANSPOSE, // Added CROSSTRANSPOSE
-    GROUPBY,
-    UNDETERMINED,
+  CLEAR,
+  CROSS,
+  DISTINCT,
+  EXPORT,
+  INDEX,
+  JOIN,
+  LIST,
+  LOAD,
+  PRINT,
+  PROJECTION,
+  RENAME,
+  SELECTION,
+  SORT,
+  SOURCE,
+  LOAD_MATRIX, // Added LOAD_MATRIX
+  PRINT_MATRIX,
+  ROTATE_MATRIX,  // Added ROTATE_MATRIX
+  CHECKANTISYM,   // Added CHECKANTISYM
+  EXPORT_MATRIX,  // Added EXPORT_MATRIX
+  CROSSTRANSPOSE, // Added CROSSTRANSPOSE
+  GROUPBY,
+  UNDETERMINED,
+  ORDERBY,
 
 };
 
@@ -122,8 +123,7 @@ public:
     string havingClause = "";
     string returnClause = "";
     string groupByRelationName = "";
-
-
+    string resultRelationName ="";
 
     ParsedQuery();
     void clear();
@@ -144,6 +144,7 @@ bool syntacticParseRENAME();
 bool syntacticParseSELECTION();
 bool syntacticParseSORT();
 bool syntacticParseSOURCE();
+bool syntacticParseORDERBY();
 
 bool isFileExists(string tableName);
 bool isQueryFile(string fileName);

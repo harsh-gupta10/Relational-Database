@@ -370,3 +370,197 @@ void ExternalSort::cleanupTempFiles(const vector<string> &tempFiles)
     remove(file.c_str());
   }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Hi
+void ExternalSort::performOrderBy(const string &resultTableName,
+                                  const string &sortColumn,
+                                  bool isAscending)
+{
+  // Create a new table with the same structure as the original table
+  Table *resultTable = new Table(resultTableName, table->getColumnNames());
+
+  // Copy column names from the original table
+  for (int i = 0; i < table->columnCount; ++i)
+  {
+    resultTable->columns[i] = table->columns[i];
+  }
+
+  // cout << "[DEBUG] Created result table: " << resultTableName << endl;
+  // cout << "[DEBUG] Starting performOrderBy on column: " << sortColumn
+      //  << " with isAscending: " << isAscending << endl;
+
+  // Prepare sorting parameters
+  vector<string> sortColumns = {sortColumn};
+  vector<bool> sortDirections = {isAscending};
+
+  // Set the new table's parameters to match the original
+  resultTable->maxRowsPerBlock = table->maxRowsPerBlock;
+
+  // Temporary vector to store run files
+  vector<string> runFiles;
+
+  // Cursor to read original table
+  Cursor cursor = table->getCursor();
+
+  // Sorting Phase: Create sorted runs
+  int runNumber = 0;
+  vector<vector<int>> currentRun;
+
+  // Read and process rows
+  vector<int> row;
+  int colIndex = table->getColumnIndex(sortColumn);
+
+  while (!(row = cursor.getNext()).empty())
+  {
+    currentRun.push_back(row);
+
+    // If run is full, sort and write to temporary file
+    if (currentRun.size() >= table->maxRowsPerBlock * EXTERNAL_SORT_BUFFER_BLOCKS)
+    {
+      // Sort the run using the specified column
+      std::sort(currentRun.begin(), currentRun.end(),
+                [this, colIndex, isAscending](const vector<int> &a, const vector<int> &b)
+                {
+                  return isAscending ? a[colIndex] < b[colIndex] : a[colIndex] > b[colIndex];
+                });
+
+      // Write to temporary file
+      string tempFileName = generateTempFileName(runNumber++);
+      ofstream tempFile(tempFileName);
+
+      writeBlockToFile(tempFile, currentRun);
+      tempFile.close();
+
+      // Store the temporary file name
+      runFiles.push_back(tempFileName);
+
+      // Reset current run
+      currentRun.clear();
+    }
+  }
+
+  // Handle last run if not empty
+  if (!currentRun.empty())
+  {
+    // cout << "[DEBUG] Sorting the last run of size " << currentRun.size() << endl;
+
+    // Sort the last run
+    std::sort(currentRun.begin(), currentRun.end(),
+              [this, colIndex, isAscending](const vector<int> &a, const vector<int> &b)
+              {
+                return isAscending ? a[colIndex] < b[colIndex] : a[colIndex] > b[colIndex];
+              });
+
+    // Write to temporary file
+    string tempFileName = generateTempFileName(runNumber++);
+    ofstream tempFile(tempFileName);
+
+    writeBlockToFile(tempFile, currentRun);
+    tempFile.close();
+
+    // Store the temporary file name
+    runFiles.push_back(tempFileName);
+  }
+
+  // Final step: Write sorted data to the new table
+  if (!runFiles.empty())
+  {
+    ifstream finalSortedFile(runFiles[0]);
+
+    // Reset result table blocks and statistics
+    resultTable->blockCount = 0;
+    resultTable->rowsPerBlockCount.clear();
+    resultTable->distinctValuesInColumns.assign(resultTable->columnCount, unordered_set<int>());
+    resultTable->distinctValuesPerColumnCount.assign(resultTable->columnCount, 0);
+    resultTable->rowCount = 0;
+
+    // Prepare to write sorted rows back to pages
+    vector<vector<int>> currentPage;
+    int pageCounter = 0;
+
+    // Read and write sorted rows
+    vector<int> row(resultTable->columnCount, 0);
+
+    // Read all rows from the sorted file
+    while (true)
+    {
+      // Read a complete row
+      bool rowReadSuccessful = true;
+      for (int i = 0; i < resultTable->columnCount; ++i)
+      {
+        if (!(finalSortedFile >> row[i]))
+        {
+          rowReadSuccessful = false;
+          break;
+        }
+      }
+
+      // If row read failed and we've reached end of file, break
+      if (!rowReadSuccessful)
+      {
+        // Check if we've actually reached end of file
+        if (finalSortedFile.eof())
+          break;
+
+        // cout << "[ERROR] Error reading row from sorted file" << endl;
+        break;
+      }
+
+      // Add row to current page
+      currentPage.push_back(row);
+      resultTable->updateStatistics(row);
+      pageCounter++;
+
+      // When page is full, write page and reset
+      if (pageCounter == resultTable->maxRowsPerBlock)
+      {
+        // cout << "[DEBUG] Writing page " << resultTable->blockCount
+        //      << " with " << pageCounter << " rows." << endl;
+
+        bufferManager.writePage(resultTable->tableName, resultTable->blockCount, currentPage, pageCounter);
+        resultTable->blockCount++;
+        resultTable->rowsPerBlockCount.emplace_back(pageCounter);
+
+        // Reset for next page
+        currentPage.clear();
+        pageCounter = 0;
+      }
+    }
+
+    // Write any remaining rows in the last page
+    if (!currentPage.empty())
+    {
+      // cout << "[DEBUG] Writing final partial page with " << currentPage.size() << " rows." << endl;
+
+      bufferManager.writePage(resultTable->tableName, resultTable->blockCount, currentPage, currentPage.size());
+      resultTable->blockCount++;
+      resultTable->rowsPerBlockCount.emplace_back(currentPage.size());
+    }
+
+    // cout << "[DEBUG] Finished writing pages. Total blocks: " << resultTable->blockCount << endl;
+
+    // Clean up
+    cleanupTempFiles(runFiles);
+    bufferManager.clearPool();
+
+    // Add the new table to the table catalogue
+    tableCatalogue.insertTable(resultTable);
+  }
+  else
+  {
+    cout << "[ERROR] No sorted files generated" << endl;
+  }
+}

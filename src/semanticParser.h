@@ -23,3 +23,4 @@ bool semanticParseEXPORTMATRIX();
 bool semanticParseCheckAntiSymmetric();
 bool semanticParseCROSSTRANSPOSEMATRIX();
 bool semanticParseGroupBy();
+bool semanticParseORDERBY();
