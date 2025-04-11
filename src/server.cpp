@@ -27,6 +27,7 @@ int main(void)
     string command;
     system("rm -rf ../data/temp");
     system("rm -rf ../data/temp2");
+    system("rm -rf ../data/indices");
     system("mkdir ../data/temp");
     system("mkdir ../data/temp2");
     // cout <<"hi"<<endl;
@@ -49,7 +50,7 @@ int main(void)
         {
           system("rm -rf ../data/temp");
           system("rm -rf ../data/temp2");
-
+          system("rm -rf ../data/indices");
           break;
         }
 

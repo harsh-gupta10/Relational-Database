@@ -26,6 +26,7 @@ enum QueryType
   GROUPBY,
   UNDETERMINED,
   ORDERBY,
+  SEARCH,
 
 };
 
@@ -125,6 +126,12 @@ public:
     string groupByRelationName = "";
     string resultRelationName ="";
 
+    string searchResultRelationName="";
+    string searchRelationName = "";
+    string searchColumnName = "";
+    string searchOperator="";
+    int searchValue = 0;
+
     ParsedQuery();
     void clear();
 };
@@ -157,3 +164,4 @@ bool syntacticParseROTATEMATRIX();
 bool syntacticParseEXPORTMATRIX();
 bool syntacticParseCROSSTRANSPOSEMATRIX();
 bool syntacticParseGROUPBY();
+bool syntacticParseSEARCH();

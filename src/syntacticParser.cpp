@@ -82,7 +82,9 @@ bool syntacticParse()
 
         if (possibleQueryType == "PROJECT")
             return syntacticParsePROJECTION();
-        else if (possibleQueryType == "SELECT")
+        else if (possibleQueryType =="SEARCH")
+            return syntacticParseSEARCH();
+        else if (possibleQueryType == "SELECT") 
             return syntacticParseSELECTION();
         else if (possibleQueryType == "JOIN")
             return syntacticParseJOIN();

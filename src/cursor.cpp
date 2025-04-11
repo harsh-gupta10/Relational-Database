@@ -18,40 +18,15 @@ Cursor::Cursor(string tableName, int pageIndex)
  */
 vector<int> Cursor::getNext()
 {
-  // cout << "DEBUG: Current Page Index: " << this->pageIndex
-  //      << ", Page Pointer: " << this->pagePointer << endl;
-
   vector<int> result = this->page.getRow(this->pagePointer);
-
-  // cout << "DEBUG: Row retrieved: ";
-  // for (int val : result)
-  // {
-  //   cout << val << " ";
-  // }
-  // cout << endl;
-
   this->pagePointer++;
-
   if (result.empty())
   {
-    // cout << "DEBUG: Empty row encountered" << endl;
-
     tableCatalogue.getTable(this->tableName)->getNextPage(this);
-
-    // cout << "DEBUG: After getNextPage - New Page Index: " << this->pageIndex
-        //  << ", Page Pointer: " << this->pagePointer << endl;
-
     if (!this->pagePointer)
     {
       result = this->page.getRow(this->pagePointer);
       this->pagePointer++;
-
-      // cout << "DEBUG: New row after page change: ";
-      // for (int val : result)
-      // {
-      //   cout << val << " ";
-      // }
-      // cout << endl;
     }
   }
   return result;

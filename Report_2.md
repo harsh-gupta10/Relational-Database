@@ -87,7 +87,13 @@
      - External sorting is performed on the resultant table using `ExternalSort`.
 
 
+<<<<<<< Updated upstream
 
+=======
+- Implements grouping operations to aggregate data based on specified keys.
+- Supports various aggregation functions and optimizes memory usage during processing.
+  
+>>>>>>> Stashed changes
 ## Contribution
 
 - **Harsh Gupta**: OrderBy working, resolved merge conflicts, and sorting implementation.
