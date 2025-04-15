@@ -1,201 +1,272 @@
-
-
 #include "global.h"
 #include "secondary_index.h"
-
 /**
- * @brief
- * SYNTAX: <result_table> <- SEARCH FROM table_name WHERE column_name operator value
- * Example: result <- SEARCH FROM employee WHERE salary > 50000
+ * @brief Syntax: <new_table> <- SEARCH FROM <table_name> WHERE <column_name> <operator> <value>
+ *
+ * This query searches for rows in a table where the specified column satisfies the condition
+ * given by the operator and value. It uses a secondary index for efficient searching if available.
  */
 bool syntacticParseSEARCH()
 {
   logger.log("syntacticParseSEARCH");
 
-  if (tokenizedQuery.size() != 8 || tokenizedQuery[1] != "<-" || tokenizedQuery[2] != "SEARCH" ||
-      tokenizedQuery[3] != "FROM" || tokenizedQuery[5] != "WHERE")
+  // Check if the query has the correct format
+  if (tokenizedQuery.size() != 9 || tokenizedQuery[1] != "<-" || tokenizedQuery[3] != "FROM" || tokenizedQuery[5] != "WHERE")
   {
     cout << "SYNTAX ERROR" << endl;
-    cout << "Correct syntax: <result_table> <- SEARCH FROM table_name WHERE column_name operator value" << endl;
     return false;
   }
 
+  // Extract the search parameters
   parsedQuery.queryType = SEARCH;
   parsedQuery.searchResultRelationName = tokenizedQuery[0];
   parsedQuery.searchRelationName = tokenizedQuery[4];
   parsedQuery.searchColumnName = tokenizedQuery[6];
-  parsedQuery.searchOperator = tokenizedQuery[7];
 
-  if (tokenizedQuery.size() > 8)
-    parsedQuery.searchValue = stoi(tokenizedQuery[8]);
+  // Parse the operator
+  string op = tokenizedQuery[7];
+  if (op == "<")
+    parsedQuery.searchOperator = "<";
+  else if (op == "<=")
+    parsedQuery.searchOperator = "<=";
+  else if (op == ">")
+    parsedQuery.searchOperator = ">";
+  else if (op == ">=")
+    parsedQuery.searchOperator = ">=";
+  else if (op == "==")
+    parsedQuery.searchOperator = "==";
+  else if (op == "!=")
+    parsedQuery.searchOperator = "!=";
   else
-    parsedQuery.searchValue = 0;
+  {
+    cout << "SYNTAX ERROR: Invalid operator" << endl;
+    return false;
+  }
+
+  // The last token is the value
+  parsedQuery.searchValue = stoi(tokenizedQuery[8]);
 
   return true;
 }
 
+/**
+ * @brief Semantic validation for the SEARCH query
+ */
 bool semanticParseSEARCH()
 {
   logger.log("semanticParseSEARCH");
 
+  // Check if the source table exists
   if (!tableCatalogue.isTable(parsedQuery.searchRelationName))
   {
-    cout << "SEMANTIC ERROR: Table " << parsedQuery.searchRelationName << " doesn't exist" << endl;
+    cout << "SEMANTIC ERROR: Source relation doesn't exist" << endl;
     return false;
   }
 
-  Table *table = tableCatalogue.getTable(parsedQuery.searchRelationName);
-  if (!table->isColumn(parsedQuery.searchColumnName))
-  {
-    cout << "SEMANTIC ERROR: Column " << parsedQuery.searchColumnName << " doesn't exist in table " << parsedQuery.searchRelationName << endl;
-    return false;
-  }
-
+  // Check if the result table doesn't already exist
   if (tableCatalogue.isTable(parsedQuery.searchResultRelationName))
   {
-    cout << "SEMANTIC ERROR: Result table " << parsedQuery.searchResultRelationName << " already exists" << endl;
+    cout << "SEMANTIC ERROR: Result relation already exists" << endl;
     return false;
   }
 
-  // Validate operator
-  string op = parsedQuery.searchOperator;
-  if (op != "=" && op != "!=" && op != ">" && op != "<" && op != ">=" && op != "<=")
+  // Check if the column exists in the source table
+  Table *sourceTable = tableCatalogue.getTable(parsedQuery.searchRelationName);
+  if (!sourceTable->isColumn(parsedQuery.searchColumnName))
   {
-    cout << "SEMANTIC ERROR: Invalid operator " << op << endl;
+    cout << "SEMANTIC ERROR: Column doesn't exist in relation" << endl;
     return false;
+  }
+
+  // Additionally, check if a secondary index file exists for this column
+  string indexFileName = "../data/indices/" + parsedQuery.searchRelationName + "_" +
+                         parsedQuery.searchColumnName + "_Indexfile_0";
+  ifstream indexFile(indexFileName);
+  if (!indexFile)
+  {
+    logger.log("No secondary index found for " + parsedQuery.searchRelationName + "." +
+               parsedQuery.searchColumnName + ". Will perform linear scan.");
+  }
+  else
+  {
+    indexFile.close();
+    logger.log("Secondary index found for " + parsedQuery.searchRelationName + "." +
+               parsedQuery.searchColumnName + ". Will use indexed search.");
   }
 
   return true;
 }
 
+/**
+ * @brief Execute the SEARCH query
+ *
+ * This function searches the table based on the specified condition.
+ * If a secondary index exists for the column, it uses the index for efficient searching.
+ * Otherwise, it performs a linear scan of the table.
+ */
 void executeSEARCH()
 {
   logger.log("executeSEARCH");
 
-  string tableName = parsedQuery.searchRelationName;
-  string columnName = parsedQuery.searchColumnName;
-  string op = parsedQuery.searchOperator;
-  int value = parsedQuery.searchValue;
-  string resultTableName = parsedQuery.searchResultRelationName;
+  // Get the source table
+  Table *sourceTable = tableCatalogue.getTable(parsedQuery.searchRelationName);
+  vector<string> columns = sourceTable->getColumnNames();
 
-  // Get the table and information
-  Table *table = tableCatalogue.getTable(tableName);
-  int columnIndex = table->getColumnIndex(columnName);
+  // Get the column index
+  int columnIndex = sourceTable->getColumnIndex(parsedQuery.searchColumnName);
+  int searchValue = parsedQuery.searchValue;
+  string searchOperator = parsedQuery.searchOperator;
 
-  // Create a new result table with the same schema
-  vector<string> columns = table->getColumnNames();
-  Table *resultTable = new Table(resultTableName, columns);
+  // Create a new table with the same schema
+  Table *resultTable = new Table(parsedQuery.searchResultRelationName, columns);
 
-  // Check if we have a secondary index for this column
-  bool useIndex = false;
-  SecondaryIndex *index = nullptr;
+  // Check if a secondary index file exists for this column
+  string indexFileName = "../data/indices/" + parsedQuery.searchRelationName + "_" +
+                         parsedQuery.searchColumnName + "_Indexfile_0";
+  ifstream indexFileCheck(indexFileName);
+  bool indexExists = indexFileCheck.good();
+  indexFileCheck.close();
 
-  // Check if a secondary index exists for this column
-  // Assuming you have some way to check this, like:
-  string indexPath = "../data/indices/" + tableName + "_" + columnName + "_index";
-  ifstream indexFile(indexPath);
-  if (indexFile.good())
+  vector<pair<int, int>> matchingRecords;
+
+  // If index exists, load and use it for the search
+  if (indexExists)
   {
-    useIndex = true;
-    index = new SecondaryIndex(tableName, columnName);
-    indexFile.close();
+    cout<<("executeSEARCH: Using secondary index for search")<<endl;
 
-    cout << "Using secondary index for " << tableName << "." << columnName << endl;
-  }
-  else
-  {
-    cout << "No index found for " << tableName << "." << columnName << ", performing full table scan" << endl;
-  }
+    // Create a secondary index object for this column
+    SecondaryIndex indexObj(parsedQuery.searchRelationName, parsedQuery.searchColumnName);
 
-  if (useIndex && (op == "=" || op == ">" || op == ">=" || op == "<" || op == "<="))
-  {
-    vector<pair<int, int>> relevantRecords;
-
-    if (op == "=")
+    if (searchOperator == "==")
     {
-      // Exact search using index
-      relevantRecords = index->search(value);
+      // Exact match search
+      matchingRecords = indexObj.search(searchValue);
     }
-    else if (op == ">" || op == ">=" || op == "<" || op == "<=")
+    else if (searchOperator == "<")
     {
-      // Range search
-      int lowerBound = INT_MIN;
-      int upperBound = INT_MAX;
+      // Range search: all values less than searchValue
+      matchingRecords = indexObj.rangeSearch(INT_MIN, searchValue - 1);
+    }
+    else if (searchOperator == "<=")
+    {
+      // Range search: all values less than or equal to searchValue
+      matchingRecords = indexObj.rangeSearch(INT_MIN, searchValue);
+    }
+    else if (searchOperator == ">")
+    {
+      // Range search: all values greater than searchValue
+      matchingRecords = indexObj.rangeSearch(searchValue + 1, INT_MAX);
+    }
+    else if (searchOperator == ">=")
+    {
+      // Range search: all values greater than or equal to searchValue
+      matchingRecords = indexObj.rangeSearch(searchValue, INT_MAX);
+    }
+    else if (searchOperator == "!=")
+    {
+      // Not equal: combine two range searches
+      vector<pair<int, int>> lowerRange = indexObj.rangeSearch(INT_MIN, searchValue - 1);
+      vector<pair<int, int>> upperRange = indexObj.rangeSearch(searchValue + 1, INT_MAX);
 
-      if (op == ">" || op == ">=")
-      {
-        lowerBound = value;
-        if (op == ">")
-          lowerBound++; // Exclusive
-      }
-      else // op == "<" || op == "<="
-      {
-        upperBound = value;
-        if (op == "<")
-          upperBound--; // Exclusive
-      }
-
-      relevantRecords = index->rangeSearch(lowerBound, upperBound);
+      matchingRecords.insert(matchingRecords.end(), lowerRange.begin(), lowerRange.end());
+      matchingRecords.insert(matchingRecords.end(), upperRange.begin(), upperRange.end());
     }
 
-    // Process each record pointed to by the index
-    for (const auto &[blockIndex, rowIndex] : relevantRecords)
+    // Process the matching records
+    cout << "Rows found using index:" << endl;
+    for (const auto &recordLocation : matchingRecords)
     {
+      int pageNo = recordLocation.first;
+      int recordNo = recordLocation.second;
+
       // Get the page
-      Page page = bufferManager.getPage(tableName, blockIndex);
+      Page page = bufferManager.getPage(parsedQuery.searchRelationName, pageNo);
 
-      // Get the row
-      vector<int> row = page.getRow(rowIndex);
-
-      // Add to result table
-      resultTable->writeRow(row);
+      // Get the row and write it to the result table
+      vector<int> row = page.getRow(recordNo);
+      resultTable->writeRow<int>(row);
+      
+      // Print the row
+      for (int i = 0; i < row.size(); i++)
+      {
+        cout << row[i];
+        if (i < row.size() - 1)
+        {
+          cout << ", ";
+        }
+      }
+      cout << endl;
     }
   }
   else
   {
-    // Perform a full table scan
-    Cursor cursor(tableName, 0);
-    vector<int> row = cursor.getNext();
+    // No index available, perform a linear scan
+    logger.log("executeSEARCH: No index available, performing linear scan");
 
-    while (!row.empty())
+    Cursor cursor = sourceTable->getCursor();
+    vector<int> row;
+
+    cout << "Rows found using linear scan:" << endl;
+    // Read all rows from the source table
+    while (true)
     {
-      // Check condition
-      int fieldValue = row[columnIndex];
+      row = cursor.getNext();
+      if (row.empty())
+        break;
+
+      // Check if the row matches the condition
       bool matches = false;
+      int fieldValue = row[columnIndex];
 
-      if (op == "=")
-        matches = (fieldValue == value);
-      else if (op == "!=")
-        matches = (fieldValue != value);
-      else if (op == ">")
-        matches = (fieldValue > value);
-      else if (op == "<")
-        matches = (fieldValue < value);
-      else if (op == ">=")
-        matches = (fieldValue >= value);
-      else if (op == "<=")
-        matches = (fieldValue <= value);
+      if (searchOperator == "==")
+      {
+        matches = (fieldValue == searchValue);
+      }
+      else if (searchOperator == "!=")
+      {
+        matches = (fieldValue != searchValue);
+      }
+      else if (searchOperator == "<")
+      {
+        matches = (fieldValue < searchValue);
+      }
+      else if (searchOperator == "<=")
+      {
+        matches = (fieldValue <= searchValue);
+      }
+      else if (searchOperator == ">")
+      {
+        matches = (fieldValue > searchValue);
+      }
+      else if (searchOperator == ">=")
+      {
+        matches = (fieldValue >= searchValue);
+      }
 
-      // Add matching row to result
+      // If the row matches, add it to the result table
       if (matches)
       {
-        resultTable->writeRow(row);
-      }
+        resultTable->writeRow<int>(row);
 
-      // Get next row
-      row = cursor.getNext();
+        // Print the row
+        for (int i = 0; i < row.size(); i++)
+        {
+          cout << row[i];
+          if (i < row.size() - 1)
+          {
+            cout << ", ";
+          }
+        }
+        cout << endl;
+      }
     }
   }
 
-  // Clean up index if we created one
-  if (useIndex && index)
-  {
-    delete index;
-  }
-
-  // Add the result table to the catalogue
+  // Finalize the result table and add it to the table catalogue
+  resultTable->blockify();
   tableCatalogue.insertTable(resultTable);
 
-  cout << "Search operation complete. Result stored in table: " << resultTableName << endl;
-  cout << "Number of rows in result: " << resultTable->rowCount << endl;
+  // Print summary
+  cout << "Search completed. Result table '" << parsedQuery.searchResultRelationName
+       << "' created with " << resultTable->rowCount << " rows." << endl;
 }

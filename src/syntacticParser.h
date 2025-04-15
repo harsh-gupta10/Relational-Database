@@ -27,6 +27,7 @@ enum QueryType
   UNDETERMINED,
   ORDERBY,
   SEARCH,
+  DELETE,
 
 };
 
@@ -130,6 +131,10 @@ public:
     string searchRelationName = "";
     string searchColumnName = "";
     string searchOperator="";
+    string deleteRelationName = "";
+    string deleteColumnName = "";
+    string deleteOperator = "";
+    int deleteValue = 0;
     int searchValue = 0;
 
     ParsedQuery();
@@ -165,3 +170,4 @@ bool syntacticParseEXPORTMATRIX();
 bool syntacticParseCROSSTRANSPOSEMATRIX();
 bool syntacticParseGROUPBY();
 bool syntacticParseSEARCH();
+bool syntacticParseDELETE();

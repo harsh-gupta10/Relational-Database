@@ -4,25 +4,17 @@
 #include "global.h"
 
 /**
- * @brief Structure to represent an index entry with field value and block pointer
+ * @brief Structure to represent an index entry with field value and metadata
  */
-struct IndexEntry
-{
-  int fieldValue;   // Key value
-  int blockPointer; // Pointer to block containing record pointers
+struct IndexEntry {
+  int fieldValue;
+  vector<string> blockPointers; // Names of block pointer files
+  int blockCount;
+  int recordCount;
 };
 
 /**
- * @brief Structure for storing record pointers for a specific field value
- */
-struct RecordPointerBlock
-{
-  vector<pair<int, int>> recordPointers; // Pairs of pageIndex and rowIndex
-  int nextBlock;                         // For handling overflow, points to next block if none
-};
-
-/**
- * @brief Class to manage the secondary index structure
+ * @brief Class to manage the secondary index structure with memory constraints
  */
 class SecondaryIndex
 {
@@ -31,8 +23,7 @@ private:
   string columnName;
   int columnIndex;
 
-  vector<IndexEntry> indexEntries;          // Sorted array of index entries
-  vector<RecordPointerBlock> pointerBlocks; // Array of blocks containing record pointers
+  vector<IndexEntry> indexEntries; // Array of index entries
 
   /**
    * @brief Binary search to find the index entry for a given field value
@@ -52,6 +43,11 @@ private:
    */
   void readIndex();
 
+  /**
+   * @brief External sort implementation for large data
+   *
+   * @param filename File to sort
+   */
   void externalSort(const string &filename);
 
 public:
@@ -65,6 +61,7 @@ public:
 
   /**
    * @brief Create the index on the specified column
+   * Uses memory-efficient approach with max 10 blocks in memory
    *
    * @return true if index created successfully
    * @return false otherwise

@@ -62,6 +62,11 @@ bool syntacticParse()
       return syntacticParseSORT();
     else if (possibleQueryType == "ORDERBY")
       return syntacticParseORDERBY();
+    else if (possibleQueryType=="DELETE")
+    {
+      return syntacticParseDELETE();
+    }
+    
     else
     {
         string resultantRelationName = possibleQueryType;
