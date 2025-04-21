@@ -28,6 +28,7 @@ enum QueryType
   ORDERBY,
   SEARCH,
   DELETE,
+  INSERT
 
 };
 
@@ -157,6 +158,7 @@ bool syntacticParseSELECTION();
 bool syntacticParseSORT();
 bool syntacticParseSOURCE();
 bool syntacticParseORDERBY();
+bool syntacticParseINSERT();
 
 bool isFileExists(string tableName);
 bool isQueryFile(string fileName);

@@ -26,3 +26,4 @@ bool semanticParseGroupBy();
 bool semanticParseORDERBY();
 bool semanticParseSEARCH();
 bool semanticParseDELETE ();
+bool semanticParseINSERT();

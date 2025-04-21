@@ -27,6 +27,7 @@ void executeCommand(){
         case ORDERBY: executeORDERBY(); break;
         case SEARCH: executeSEARCH(); break;
         case DELETE: executeDELETE(); break;
+        case INSERT: executeINSERT(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 

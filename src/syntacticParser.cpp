@@ -66,6 +66,10 @@ bool syntacticParse()
     {
       return syntacticParseDELETE();
     }
+    else if (possibleQueryType=="INSERT")
+    {
+        return syntacticParseINSERT();
+    }
     
     else
     {
