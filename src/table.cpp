@@ -375,3 +375,48 @@ vector<string> Table::getColumnNames()
 {
   return this->columns;
 }
+
+bool Table::insertRow(vector<int> values)
+{
+    logger.log("Table::writeRow");
+    // Check if the current block is full
+    string blockPath="";
+    if (this->rowsPerBlockCount[this->blockCount] >= this->maxRowsPerBlock)
+    {
+        cout<<"Block is full.Creating new block."<<endl;
+        this->blockCount++;
+        this->rowsPerBlockCount.emplace_back(0);
+        blockPath = "../data/temp/" + this->tableName + "_" + to_string(this->blockCount) + ".csv";
+        ofstream fout(blockPath, ios::out);
+        if (!fout)
+        {
+            cout << "ERROR: Unable to create block file" << endl;
+            return false;
+        }
+        // Write the header
+        this->writeRow(this->columns, fout);
+        this->rowsPerBlockCount[this->blockCount] = 0;
+        this->rowsPerBlockCount[this->blockCount]++;
+        fout.close();
+    }
+    else
+    {
+        this->rowsPerBlockCount[this->blockCount]++;
+        blockPath = "../data/temp/" + this->tableName + "_" + to_string(this->blockCount) + ".csv";
+        // Open the block file in append mode
+        ofstream fout(blockPath, ios::app);
+        if (!fout)
+        {
+            cout << "ERROR: Unable to open block file" << endl;
+            return false;
+        }
+        // Write the row
+        this->writeRow(values, fout);
+        this->rowsPerBlockCount[this->blockCount]++;
+        fout.close();
+    
+    }
+    // Update the statistics
+    this->updateStatistics(values);
+    return true;
+}

@@ -98,6 +98,7 @@ public:
    * @return string The column name
    */
   string getColumnName() const;
+  bool updateIndex(int newValue);
 };
 
 #endif // SECONDARY_INDEX_H

@@ -98,6 +98,9 @@ public:
     string sortColumnName = "";
     string sortRelationName = "";
     string sourceFileName = "";
+    string insertRelationName = "";
+    vector<string> insertColumnNames;
+    vector<int> insertValues;
 
     
     string loadMatrixName = ""; // Added loadMatrixName

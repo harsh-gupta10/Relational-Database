@@ -51,7 +51,7 @@ public:
     int getColumnIndex(string columnName);
     vector<string> getColumnNames();
     void unload();
-
+    bool insertRow(vector<int> row);
     /**
  * @brief Static function that takes a vector of valued and prints them out in a
  * comma seperated format.

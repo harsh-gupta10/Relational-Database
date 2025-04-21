@@ -389,3 +389,66 @@ bool SecondaryIndex::createIndex()
              to_string(indexBlockCount + 1) + " index blocks");
   return true;
 }
+
+bool SecondaryIndex::updateIndex(int newValue)
+{
+  logger.log("SecondaryIndex::updateIndex for value " + to_string(newValue));
+
+  if (columnIndex == -1)
+  {
+    logger.log("SecondaryIndex::updateIndex: Invalid column index");
+    return false;
+  }
+
+  // Ensure index is loaded
+  if (indexEntries.empty())
+  {
+    readIndex();
+  }
+
+  // Check if the value already exists in the index
+  int entryIndex = binarySearch(newValue);
+  if (entryIndex != -1)
+  {
+    logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " already exists in index");    
+    return true; // Value already indexed
+  }
+
+  // Add the new value to the index
+  IndexEntry newEntry;
+  newEntry.fieldValue = newValue;
+  newEntry.blockCount = 0;
+  newEntry.recordCount = 0;
+
+  // Create a new block pointer file for the new value
+  string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(newValue) + "_0";
+  string bpFilePath = "../data/indices/" + bpFileName;
+  ofstream bpFile(bpFilePath);
+
+  if (!bpFile)
+  {
+    logger.log("SecondaryIndex::updateIndex: Failed to create block pointer file " + bpFilePath);
+    return false;
+  }
+
+  // Write an empty block pointer file
+  bpFile << 0 << endl; // No records initially
+  bpFile.close();
+
+  // Update the new entry
+  newEntry.blockPointers.push_back(bpFileName);
+  newEntry.blockCount = 1;
+
+  // Add the new entry to the in-memory index
+  indexEntries.push_back(newEntry);
+
+  // Sort the index entries to maintain order
+  sort(indexEntries.begin(), indexEntries.end(), [](const IndexEntry &a, const IndexEntry &b)
+       { return a.fieldValue < b.fieldValue; });
+
+  // Write the updated index back to disk
+  createIndex();
+
+  logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " added to index");
+  return true;
+}
