@@ -3,6 +3,11 @@
 
 #include "global.h"
 
+// Constants for file sizes
+const int MAX_DISTINCT_VALUES_PER_INDEX_BLOCK = 100; // Max distinct values per index file
+const int MAX_RECORDS_PER_BP_BLOCK = 1000;           // Max record pointers per block pointer file
+
+
 /**
  * @brief Structure to represent an index entry with field value and metadata
  */
@@ -33,24 +38,15 @@ private:
    */
   int binarySearch(int fieldValue);
 
-  /**
-   * @brief Write index to disk
-   */
-  void writeIndex();
 
+
+
+
+public:
   /**
    * @brief Read index from disk
    */
   void readIndex();
-
-  /**
-   * @brief External sort implementation for large data
-   *
-   * @param filename File to sort
-   */
-  void externalSort(const string &filename);
-
-public:
   /**
    * @brief Construct a new Secondary Index object
    *
@@ -99,6 +95,24 @@ public:
    */
   string getColumnName() const;
   bool updateIndex(int newValue);
+
+
+  /*
+  * Finds the index file that might contain the given value
+  * Returns file path if found, empty string if not found
+  */
+    string findIndexFileForValue(int value);
+
+  /*
+    * Performs binary search in an index file to find a specific value
+    * Returns BP file names if found, empty vector if not found
+    */
+  vector<string> binarySearchInIndexFile(const string &indexFilePath, int targetValue);
+  /*
+    * Finds all values in the index that match the operator and search value
+    * Returns vector of BP file names that contain matching records
+    */
+  vector<string> findMatchingBPFiles(const string &searchOperator, int searchValue);
 };
 
 #endif // SECONDARY_INDEX_H

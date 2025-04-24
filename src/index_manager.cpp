@@ -103,26 +103,26 @@ SecondaryIndex *IndexManager::getIndex(string tableName, string columnName)
   return nullptr;
 }
 
-vector<pair<int, int>> IndexManager::search(string tableName, string columnName, int value)
-{
-  SecondaryIndex *index = getIndex(tableName, columnName);
+// vector<pair<int, int>> IndexManager::search(string tableName, string columnName, int value)
+// {
+//   SecondaryIndex *index = getIndex(tableName, columnName);
 
-  if (index)
-  {
-    return index->search(value);
-  }
+//   if (index)
+//   {
+//     return index->search(value);
+//   }
 
-  return {}; // Empty result if no index
-}
+//   return {}; // Empty result if no index
+// }
 
-vector<pair<int, int>> IndexManager::rangeSearch(string tableName, string columnName, int lowerBound, int upperBound)
-{
-  SecondaryIndex *index = getIndex(tableName, columnName);
+// vector<pair<int, int>> IndexManager::rangeSearch(string tableName, string columnName, int lowerBound, int upperBound)
+// {
+//   SecondaryIndex *index = getIndex(tableName, columnName);
 
-  if (index)
-  {
-    return index->rangeSearch(lowerBound, upperBound);
-  }
+//   if (index)
+//   {
+//     return index->rangeSearch(lowerBound, upperBound);
+//   }
 
-  return {}; // Empty result if no index
-}
+//   return {}; // Empty result if no index
+// }

@@ -21,6 +21,27 @@ SecondaryIndex::SecondaryIndex(string tableName, string columnName)
   readIndex();
 }
 
+int SecondaryIndex::binarySearch(int fieldValue)
+{
+  int left = 0;
+  int right = indexEntries.size() - 1;
+
+  while (left <= right)
+  {
+    int mid = left + (right - left) / 2;
+
+    if (indexEntries[mid].fieldValue == fieldValue)
+      return mid;
+
+    if (indexEntries[mid].fieldValue < fieldValue)
+      left = mid + 1;
+    else
+      right = mid - 1;
+  }
+
+  return -1; // Not found
+}
+
 void SecondaryIndex::readIndex()
 {
   // Clear existing entries
@@ -101,25 +122,496 @@ void SecondaryIndex::readIndex()
        { return a.fieldValue < b.fieldValue; });
 }
 
-int SecondaryIndex::binarySearch(int fieldValue)
+
+
+
+bool SecondaryIndex::createIndex()
 {
-  int left = 0;
-  int right = indexEntries.size() - 1;
+  logger.log("SecondaryIndex::createIndex");
 
-  while (left <= right)
+  if (columnIndex == -1)
   {
-    int mid = left + (right - left) / 2;
-
-    if (indexEntries[mid].fieldValue == fieldValue)
-      return mid;
-
-    if (indexEntries[mid].fieldValue < fieldValue)
-      left = mid + 1;
-    else
-      right = mid - 1;
+    logger.log("SecondaryIndex::createIndex: Invalid column index");
+    return false;
   }
 
-  return -1; // Not found
+  Table *table = tableCatalogue.getTable(tableName);
+  if (!table)
+  {
+    logger.log("SecondaryIndex::createIndex: Table not found");
+    return false;
+  }
+
+  // Create index directory if it doesn't exist
+  string indexDir = "../data/indices/";
+  if (!filesystem::exists(indexDir))
+  {
+    filesystem::create_directories(indexDir);
+  }
+
+  // Constants for file sizes
+  const int MAX_DISTINCT_VALUES_PER_INDEX_BLOCK = 100; // Max distinct values per index file
+  const int MAX_RECORDS_PER_BP_BLOCK = 1000;           // Max record pointers per block pointer file
+
+  // First phase: Sort the column values and identify unique values
+  // We'll use a temporary file approach to handle large datasets without loading everything into memory
+
+  // Create temporary directory for intermediate processing
+  string tempDir = "../data/temp/";
+  if (!filesystem::exists(tempDir))
+  {
+    filesystem::create_directories(tempDir);
+  }
+
+  // Step 1: Scan the table once to extract column values and their locations
+  logger.log("SecondaryIndex::createIndex: Phase 1 - Extracting column values");
+
+  // Use multiple temporary files to store batches of (value, pageNo, recordNo)
+  vector<string> tempFileNames;
+  const int BATCH_SIZE = 10000; // Process in batches to manage memory
+
+  vector<tuple<int, int, int>> currentBatch; // (value, pageNo, recordNo)
+  int batchCount = 0;
+  int totalRecords = 0;
+
+  // Get a cursor to scan the table
+  Cursor cursor = table->getCursor();
+  vector<int> row = cursor.getNext();
+  int pageNo = 0;
+  int recordNo = 0;
+
+  while (!row.empty())
+  {
+    // Get the value from the indexed column
+    int fieldValue = row[columnIndex];
+
+    // Add to current batch
+    currentBatch.push_back(make_tuple(fieldValue, pageNo, recordNo));
+
+    // If batch is full, sort and write to temp file
+    if (currentBatch.size() >= BATCH_SIZE)
+    {
+      // Sort batch by value
+      sort(currentBatch.begin(), currentBatch.end());
+
+      // Write sorted batch to temp file
+      string tempFileName = tempDir + tableName + "_" + columnName + "_temp_" + to_string(batchCount);
+      ofstream tempFile(tempFileName);
+
+      if (!tempFile)
+      {
+        logger.log("SecondaryIndex::createIndex: Failed to create temp file " + tempFileName);
+        return false;
+      }
+
+      for (const auto &[value, page, record] : currentBatch)
+      {
+        tempFile << value << " " << page << " " << record << endl;
+      }
+
+      tempFile.close();
+      tempFileNames.push_back(tempFileName);
+
+      // Clear batch for next round
+      currentBatch.clear();
+      batchCount++;
+    }
+
+    // Get next row
+    row = cursor.getNext();
+
+    // Update page and record position tracking
+    recordNo++;
+    totalRecords++;
+
+    // Logic to track page boundaries - adjust as needed based on your cursor implementation
+    if (recordNo >= table->maxRowsPerBlock)
+    {
+      pageNo++;
+      recordNo = 0;
+    }
+  }
+
+  // Write any remaining records to a final temp file
+  if (!currentBatch.empty())
+  {
+    // Sort batch by value
+    sort(currentBatch.begin(), currentBatch.end());
+
+    // Write sorted batch to temp file
+    string tempFileName = tempDir + tableName + "_" + columnName + "_temp_" + to_string(batchCount);
+    ofstream tempFile(tempFileName);
+
+    if (!tempFile)
+    {
+      logger.log("SecondaryIndex::createIndex: Failed to create temp file " + tempFileName);
+      return false;
+    }
+
+    for (const auto &[value, page, record] : currentBatch)
+    {
+      tempFile << value << " " << page << " " << record << endl;
+    }
+
+    tempFile.close();
+    tempFileNames.push_back(tempFileName);
+    currentBatch.clear();
+  }
+
+  logger.log("SecondaryIndex::createIndex: Created " + to_string(tempFileNames.size()) + " temporary sorted files");
+
+  // Step 2: Merge the sorted temporary files and create the index structure
+  logger.log("SecondaryIndex::createIndex: Phase 2 - Creating index files");
+
+  // Open all temp files
+  vector<ifstream> tempFiles;
+  vector<tuple<int, int, int, int>> currentValues; // (value, pageNo, recordNo, fileIndex)
+
+  for (int i = 0; i < tempFileNames.size(); i++)
+  {
+    tempFiles.push_back(ifstream(tempFileNames[i]));
+    if (!tempFiles.back())
+    {
+      logger.log("SecondaryIndex::createIndex: Failed to open temp file " + tempFileNames[i]);
+      return false;
+    }
+
+    // Read the first value from each file
+    int value, page, record;
+    if (tempFiles[i] >> value >> page >> record)
+    {
+      currentValues.push_back(make_tuple(value, page, record, i));
+    }
+  }
+
+  // Create a min-heap for efficient merging
+  auto compareValues = [](const tuple<int, int, int, int> &a, const tuple<int, int, int, int> &b)
+  {
+    return get<0>(a) > get<0>(b); // Min heap by value
+  };
+
+  make_heap(currentValues.begin(), currentValues.end(), compareValues);
+
+  // Variables for index file creation
+  int indexBlockCount = 0;
+  int distinctValuesInCurrentBlock = 0;
+  int currentValue = -1;
+  vector<pair<int, int>> currentValueRecords; // (pageNo, recordNo) for current value
+  map<int, vector<string>> blockPointerFiles; // value -> list of BP file names
+  int totalDistinctValues = 0;
+
+  // Create first index file
+  string currentIndexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(indexBlockCount);
+  ofstream currentIndexFile(currentIndexFileName);
+  if (!currentIndexFile)
+  {
+    logger.log("SecondaryIndex::createIndex: Failed to create index file " + currentIndexFileName);
+    return false;
+  }
+
+  // Reserve space for count at the beginning
+  currentIndexFile << "          " << endl; // Placeholder for distinct count
+
+  // Process all values in sorted order
+  while (!currentValues.empty())
+  {
+    // Get the smallest value
+    pop_heap(currentValues.begin(), currentValues.end(), compareValues);
+    auto [value, page, record, fileIndex] = currentValues.back();
+    currentValues.pop_back();
+
+    // Read next value from the file
+    int nextValue, nextPage, nextRecord;
+    if (tempFiles[fileIndex] >> nextValue >> nextPage >> nextRecord)
+    {
+      currentValues.push_back(make_tuple(nextValue, nextPage, nextRecord, fileIndex));
+      push_heap(currentValues.begin(), currentValues.end(), compareValues);
+    }
+
+    // If this is a new value
+    if (value != currentValue)
+    {
+      // Process previous value if it exists
+      if (currentValue != -1 && !currentValueRecords.empty())
+      {
+        // Check if we need a new index block
+        if (distinctValuesInCurrentBlock >= MAX_DISTINCT_VALUES_PER_INDEX_BLOCK)
+        {
+          // Write counts and close current index file
+          long pos = currentIndexFile.tellp();
+          currentIndexFile.seekp(0);
+          currentIndexFile << distinctValuesInCurrentBlock;
+          currentIndexFile.seekp(pos);
+          currentIndexFile.close();
+
+          // Create new index file
+          indexBlockCount++;
+          distinctValuesInCurrentBlock = 0;
+
+          currentIndexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(indexBlockCount);
+          currentIndexFile.open(currentIndexFileName);
+          if (!currentIndexFile)
+          {
+            logger.log("SecondaryIndex::createIndex: Failed to create index file " + currentIndexFileName);
+            return false;
+          }
+
+          // Reserve space for count
+          currentIndexFile << "          " << endl;
+        }
+
+        // Create BP files for the current value
+        vector<string> bpFileNames;
+        int recordsProcessed = 0;
+        int bpBlockCount = 0;
+
+        while (recordsProcessed < currentValueRecords.size())
+        {
+          // Create block pointer file name
+          string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(currentValue) + "_" + to_string(bpBlockCount);
+          string bpFilePath = indexDir + bpFileName;
+          ofstream bpFile(bpFilePath);
+
+          if (!bpFile)
+          {
+            logger.log("SecondaryIndex::createIndex: Failed to create block pointer file " + bpFilePath);
+            continue;
+          }
+
+          // Calculate how many records to write in this BP file
+          int recordsToWrite = min(MAX_RECORDS_PER_BP_BLOCK, (int)currentValueRecords.size() - recordsProcessed);
+
+          // Write record count
+          bpFile << recordsToWrite << endl;
+
+          // Write record pointers
+          for (int i = 0; i < recordsToWrite; i++)
+          {
+            bpFile << currentValueRecords[recordsProcessed + i].first << " "
+                   << currentValueRecords[recordsProcessed + i].second << endl;
+          }
+
+          bpFile.close();
+          bpFileNames.push_back(bpFileName);
+          bpBlockCount++;
+          recordsProcessed += recordsToWrite;
+        }
+
+        // Write to index file: value and comma-separated list of BP files
+        currentIndexFile << currentValue << " ";
+
+        // Create comma-separated list of BP files
+        for (size_t i = 0; i < bpFileNames.size(); i++)
+        {
+          currentIndexFile << bpFileNames[i];
+          if (i < bpFileNames.size() - 1)
+          {
+            currentIndexFile << ",";
+          }
+        }
+        currentIndexFile << endl;
+
+        distinctValuesInCurrentBlock++;
+        totalDistinctValues++;
+      }
+
+      // Start tracking new value
+      currentValue = value;
+      currentValueRecords.clear();
+    }
+
+    // Add record to current value's collection
+    currentValueRecords.push_back({page, record});
+  }
+
+  // Process the last value if it exists
+  if (currentValue != -1 && !currentValueRecords.empty())
+  {
+    // Check if we need a new index block
+    if (distinctValuesInCurrentBlock >= MAX_DISTINCT_VALUES_PER_INDEX_BLOCK)
+    {
+      // Write counts and close current index file
+      long pos = currentIndexFile.tellp();
+      currentIndexFile.seekp(0);
+      currentIndexFile << distinctValuesInCurrentBlock;
+      currentIndexFile.seekp(pos);
+      currentIndexFile.close();
+
+      // Create new index file
+      indexBlockCount++;
+      distinctValuesInCurrentBlock = 0;
+
+      currentIndexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(indexBlockCount);
+      currentIndexFile.open(currentIndexFileName);
+      if (!currentIndexFile)
+      {
+        logger.log("SecondaryIndex::createIndex: Failed to create index file " + currentIndexFileName);
+        return false;
+      }
+
+      // Reserve space for count
+      currentIndexFile << "          " << endl;
+    }
+
+    // Create BP files for the current value
+    vector<string> bpFileNames;
+    int recordsProcessed = 0;
+    int bpBlockCount = 0;
+
+    while (recordsProcessed < currentValueRecords.size())
+    {
+      // Create block pointer file name
+      string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(currentValue) + "_" + to_string(bpBlockCount);
+      string bpFilePath = indexDir + bpFileName;
+      ofstream bpFile(bpFilePath);
+
+      if (!bpFile)
+      {
+        logger.log("SecondaryIndex::createIndex: Failed to create block pointer file " + bpFilePath);
+        continue;
+      }
+
+      // Calculate how many records to write in this BP file
+      int recordsToWrite = min(MAX_RECORDS_PER_BP_BLOCK, (int)currentValueRecords.size() - recordsProcessed);
+
+      // Write record count
+      bpFile << recordsToWrite << endl;
+
+      // Write record pointers
+      for (int i = 0; i < recordsToWrite; i++)
+      {
+        bpFile << currentValueRecords[recordsProcessed + i].first << " "
+               << currentValueRecords[recordsProcessed + i].second << endl;
+      }
+
+      bpFile.close();
+      bpFileNames.push_back(bpFileName);
+      bpBlockCount++;
+      recordsProcessed += recordsToWrite;
+    }
+
+    // Write to index file: value and comma-separated list of BP files
+    currentIndexFile << currentValue << " ";
+
+    // Create comma-separated list of BP files
+    for (size_t i = 0; i < bpFileNames.size(); i++)
+    {
+      currentIndexFile << bpFileNames[i];
+      if (i < bpFileNames.size() - 1)
+      {
+        currentIndexFile << ",";
+      }
+    }
+    currentIndexFile << endl;
+
+    distinctValuesInCurrentBlock++;
+    totalDistinctValues++;
+  }
+
+  // Update count in the last index file
+  long pos = currentIndexFile.tellp();
+  currentIndexFile.seekp(0);
+  currentIndexFile << distinctValuesInCurrentBlock;
+  currentIndexFile.seekp(pos);
+  currentIndexFile.close();
+
+  // Clean up temporary files
+  for (auto &file : tempFiles)
+  {
+    file.close();
+  }
+
+  for (const auto &fileName : tempFileNames)
+  {
+    filesystem::remove(fileName);
+  }
+
+  // Update in-memory index
+  readIndex();
+
+  logger.log("SecondaryIndex::createIndex: Index created successfully with " +
+             to_string(indexBlockCount + 1) + " index blocks and " +
+             to_string(totalDistinctValues) + " distinct values");
+  return true;
+}
+
+
+
+
+bool SecondaryIndex::updateIndex(int newValue)
+{
+  logger.log("SecondaryIndex::updateIndex for value " + to_string(newValue));
+
+  if (columnIndex == -1)
+  {
+    logger.log("SecondaryIndex::updateIndex: Invalid column index");
+    return false;
+  }
+
+  // Ensure index is loaded
+  if (indexEntries.empty())
+  {
+    readIndex();
+  }
+
+  // Check if the value already exists in the index
+  int entryIndex = binarySearch(newValue);
+  if (entryIndex != -1)
+  {
+    logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " already exists in index");    
+    return true; // Value already indexed
+  }
+
+  // Add the new value to the index
+  IndexEntry newEntry;
+  newEntry.fieldValue = newValue;
+  newEntry.blockCount = 0;
+  newEntry.recordCount = 0;
+
+  // Create a new block pointer file for the new value
+  string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(newValue) + "_0";
+  string bpFilePath = "../data/indices/" + bpFileName;
+  ofstream bpFile(bpFilePath);
+
+  if (!bpFile)
+  {
+    logger.log("SecondaryIndex::updateIndex: Failed to create block pointer file " + bpFilePath);
+    return false;
+  }
+
+  // Write an empty block pointer file
+  bpFile << 0 << endl; // No records initially
+  bpFile.close();
+
+  // Update the new entry
+  newEntry.blockPointers.push_back(bpFileName);
+  newEntry.blockCount = 1;
+
+  // Add the new entry to the in-memory index
+  indexEntries.push_back(newEntry);
+
+  // Sort the index entries to maintain order
+  sort(indexEntries.begin(), indexEntries.end(), [](const IndexEntry &a, const IndexEntry &b)
+       { return a.fieldValue < b.fieldValue; });
+
+  // Write the updated index back to disk
+  createIndex();
+
+  logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " added to index");
+  return true;
+}
+
+
+
+
+string SecondaryIndex::getTableName() const
+{
+  return tableName;
+}
+
+string SecondaryIndex::getColumnName() const
+{
+  return columnName;
 }
 
 vector<pair<int, int>> SecondaryIndex::search(int value)
@@ -212,243 +704,239 @@ vector<pair<int, int>> SecondaryIndex::rangeSearch(int lowerBound, int upperBoun
   return results;
 }
 
-string SecondaryIndex::getTableName() const
+// Helper functions for SecondaryIndex class to support search operations
+// Add these to the SecondaryIndex class in secondary_index.h
+
+/*
+ * Finds the index file that might contain the given value
+ * Returns file path if found, empty string if not found
+ */
+string SecondaryIndex::findIndexFileForValue(int value)
 {
-  return tableName;
-}
-
-string SecondaryIndex::getColumnName() const
-{
-  return columnName;
-}
-
-bool SecondaryIndex::createIndex()
-{
-  logger.log("SecondaryIndex::createIndex");
-
-  if (columnIndex == -1)
-  {
-    logger.log("SecondaryIndex::createIndex: Invalid column index");
-    return false;
-  }
-
-  Table *table = tableCatalogue.getTable(tableName);
-  if (!table)
-  {
-    logger.log("SecondaryIndex::createIndex: Table not found");
-    return false;
-  }
-
-  // Create index directory if it doesn't exist
   string indexDir = "../data/indices/";
-  if (!filesystem::exists(indexDir))
+  int fileIndex = 0;
+
+  while (true)
   {
-    filesystem::create_directories(indexDir);
-  }
+    string indexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(fileIndex);
+    ifstream indexFile(indexFileName);
 
-  // First pass: collect unique values in batches to manage memory constraints
-  int totalBlocks = table->blockCount;
-  map<int, vector<pair<int, int>>> valueToRecords; // Maps field values to (pageNo, recordNo) pairs
-
-  // Process the entire table
-  for (int blockIndex = 0; blockIndex < totalBlocks; blockIndex++)
-  {
-    // Get the page
-    Page page = bufferManager.getPage(tableName, blockIndex);
-    int rowsInBlock = table->rowsPerBlockCount[blockIndex];
-
-    // Process each row in the page
-    for (int rowIndex = 0; rowIndex < rowsInBlock; rowIndex++)
+    if (!indexFile)
     {
-      // Get the value from the indexed column
-      int fieldValue = page.getRow(rowIndex)[columnIndex];
-
-      // Add record pointer to the map
-      valueToRecords[fieldValue].push_back({blockIndex, rowIndex});
-    }
-  }
-
-  logger.log("SecondaryIndex::createIndex: Found " + to_string(valueToRecords.size()) + " unique values");
-
-  // Constants for file sizes
-  const int MAX_DISTINCT_VALUES_PER_INDEX_BLOCK = 100; // Max distinct values per index file
-  const int MAX_RECORDS_PER_BP_BLOCK = 1000;           // Max record pointers per block pointer file
-
-  // Second pass: Create block pointer files and index files
-  int indexBlockCount = 0;
-  int distinctValuesInCurrentBlock = 0;
-
-  // Open first index file
-  string currentIndexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(indexBlockCount);
-  ofstream currentIndexFile(currentIndexFileName);
-
-  if (!currentIndexFile)
-  {
-    logger.log("SecondaryIndex::createIndex: Failed to create index file " + currentIndexFileName);
-    return false;
-  }
-
-  // Reserve space for count at the beginning
-  currentIndexFile << "          " << endl; // Placeholder for distinct count
-
-  // Process each unique value
-  for (const auto &[value, records] : valueToRecords)
-  {
-    // Check if we need a new index block
-    if (distinctValuesInCurrentBlock >= MAX_DISTINCT_VALUES_PER_INDEX_BLOCK)
-    {
-      // Update distinct count at the beginning
-      long pos = currentIndexFile.tellp();
-      currentIndexFile.seekp(0);
-      currentIndexFile << distinctValuesInCurrentBlock;
-      currentIndexFile.seekp(pos);
-
-      // Close current index file and open a new one
-      currentIndexFile.close();
-      indexBlockCount++;
-      distinctValuesInCurrentBlock = 0;
-
-      currentIndexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(indexBlockCount);
-      currentIndexFile.open(currentIndexFileName);
-
-      if (!currentIndexFile)
-      {
-        logger.log("SecondaryIndex::createIndex: Failed to create index file " + currentIndexFileName);
-        return false;
-      }
-
-      // Reserve space for count
-      currentIndexFile << "          " << endl;
+      // No more index files to check
+      break;
     }
 
-    // Create block pointer files for this value
-    vector<string> bpNames;
-    int bpBlockCount = 0;
-    int recordsProcessed = 0;
+    // Read number of distinct values in this file
+    int distinctCount;
+    indexFile >> distinctCount;
 
-    while (recordsProcessed < records.size())
+    // Check if file is empty (should not happen in a properly created index)
+    if (distinctCount <= 0)
     {
-      // Create block pointer file name
-      string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(value) + "_" + to_string(bpBlockCount);
-      string bpFilePath = indexDir + bpFileName;
-      ofstream bpFile(bpFilePath);
-
-      if (!bpFile)
-      {
-        logger.log("SecondaryIndex::createIndex: Failed to create block pointer file " + bpFilePath);
-        continue;
-      }
-
-      // Calculate how many records to write in this BP file
-      int recordsToWrite = min(MAX_RECORDS_PER_BP_BLOCK, (int)records.size() - recordsProcessed);
-
-      // Write record count
-      bpFile << recordsToWrite << endl;
-
-      // Write record pointers
-      for (int i = 0; i < recordsToWrite; i++)
-      {
-        bpFile << records[recordsProcessed + i].first << " " << records[recordsProcessed + i].second << endl;
-      }
-
-      bpFile.close();
-      bpNames.push_back(bpFileName);
-      bpBlockCount++;
-      recordsProcessed += recordsToWrite;
+      indexFile.close();
+      fileIndex++;
+      continue;
     }
 
-    // Write to index file: value and comma-separated list of BP files
-    currentIndexFile << value << " ";
+    // Read first and last value to determine range
+    string line;
+    getline(indexFile, line); // Skip the first line (already read distinctCount)
 
-    // Create comma-separated list of BP files
-    string bpList = "";
-    for (size_t i = 0; i < bpNames.size(); i++)
+    // Get first value
+    getline(indexFile, line);
+    int firstValue = stoi(line.substr(0, line.find(' ')));
+
+    // Skip to the last entry
+    int skipCount = distinctCount - 2;
+    while (skipCount > 0 && getline(indexFile, line))
     {
-      bpList += bpNames[i];
-      if (i < bpNames.size() - 1)
+      skipCount--;
+    }
+
+    // Get last value if available
+    if (getline(indexFile, line))
+    {
+      int lastValue = stoi(line.substr(0, line.find(' ')));
+
+      // Check if value is in range
+      if (value >= firstValue && value <= lastValue)
       {
-        bpList += ",";
+        indexFile.close();
+        return indexFileName;
       }
     }
 
-    currentIndexFile << bpList << endl;
-    distinctValuesInCurrentBlock++;
+    indexFile.close();
+    fileIndex++;
   }
 
-  // Update count in the last index file
-  long pos = currentIndexFile.tellp();
-  currentIndexFile.seekp(0);
-  currentIndexFile << distinctValuesInCurrentBlock;
-  currentIndexFile.seekp(pos);
-  currentIndexFile.close();
-
-  // Update in-memory index
-  readIndex();
-
-  logger.log("SecondaryIndex::createIndex: Index created successfully with " +
-             to_string(indexBlockCount + 1) + " index blocks");
-  return true;
+  return ""; // Value not found in any index file
 }
 
-bool SecondaryIndex::updateIndex(int newValue)
+/*
+ * Performs binary search in an index file to find a specific value
+ * Returns BP file names if found, empty vector if not found
+ */
+vector<string> SecondaryIndex::binarySearchInIndexFile(const string &indexFilePath, int targetValue)
 {
-  logger.log("SecondaryIndex::updateIndex for value " + to_string(newValue));
+  vector<string> bpFileNames;
+  ifstream indexFile(indexFilePath);
 
-  if (columnIndex == -1)
+  if (!indexFile)
   {
-    logger.log("SecondaryIndex::updateIndex: Invalid column index");
-    return false;
+    return bpFileNames;
   }
 
-  // Ensure index is loaded
-  if (indexEntries.empty())
+  // Read number of distinct values in this file
+  int distinctCount;
+  indexFile >> distinctCount;
+
+  // Read all entries into a vector for binary search
+  // This is acceptable since a single index block has at most MAX_DISTINCT_VALUES_PER_INDEX_BLOCK (100) entries
+  vector<pair<int, string>> entries;
+  string line;
+  getline(indexFile, line); // Skip the count line
+
+  while (getline(indexFile, line))
   {
-    readIndex();
+    size_t spacePos = line.find(' ');
+    if (spacePos != string::npos)
+    {
+      int value = stoi(line.substr(0, spacePos));
+      string bpList = line.substr(spacePos + 1);
+      entries.push_back({value, bpList});
+    }
   }
 
-  // Check if the value already exists in the index
-  int entryIndex = binarySearch(newValue);
-  if (entryIndex != -1)
+  indexFile.close();
+
+  // Binary search
+  int left = 0;
+  int right = entries.size() - 1;
+
+  while (left <= right)
   {
-    logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " already exists in index");    
-    return true; // Value already indexed
+    int mid = left + (right - left) / 2;
+
+    if (entries[mid].first == targetValue)
+    {
+      // Found the value, parse BP file names
+      string bpList = entries[mid].second;
+      size_t pos = 0;
+      while ((pos = bpList.find(',')) != string::npos)
+      {
+        bpFileNames.push_back(bpList.substr(0, pos));
+        bpList.erase(0, pos + 1);
+      }
+      bpFileNames.push_back(bpList); // Add the last BP file
+      return bpFileNames;
+    }
+
+    if (entries[mid].first < targetValue)
+    {
+      left = mid + 1;
+    }
+    else
+    {
+      right = mid - 1;
+    }
   }
 
-  // Add the new value to the index
-  IndexEntry newEntry;
-  newEntry.fieldValue = newValue;
-  newEntry.blockCount = 0;
-  newEntry.recordCount = 0;
+  return bpFileNames; // Value not found
+}
 
-  // Create a new block pointer file for the new value
-  string bpFileName = "BP_" + tableName + "_" + columnName + "_" + to_string(newValue) + "_0";
-  string bpFilePath = "../data/indices/" + bpFileName;
-  ofstream bpFile(bpFilePath);
+/*
+ * Finds all values in the index that match the operator and search value
+ * Returns vector of BP file names that contain matching records
+ */
+vector<string> SecondaryIndex::findMatchingBPFiles(const string &searchOperator, int searchValue)
+{
+  vector<string> matchingBPFiles;
+  string indexDir = "../data/indices/";
+  int fileIndex = 0;
 
-  if (!bpFile)
+  if (searchOperator == "==")
   {
-    logger.log("SecondaryIndex::updateIndex: Failed to create block pointer file " + bpFilePath);
-    return false;
+    // For equality, just find the exact value
+    string indexFilePath = findIndexFileForValue(searchValue);
+    if (!indexFilePath.empty())
+    {
+      return binarySearchInIndexFile(indexFilePath, searchValue);
+    }
+  }
+  else
+  {
+    // For inequality operators, we need to scan the index files
+    while (true)
+    {
+      string indexFileName = indexDir + tableName + "_" + columnName + "_Indexfile_" + to_string(fileIndex);
+      ifstream indexFile(indexFileName);
+
+      if (!indexFile)
+      {
+        // No more index files to check
+        break;
+      }
+
+      // Read number of distinct values
+      int distinctCount;
+      indexFile >> distinctCount;
+
+      // Process each entry
+      string line;
+      getline(indexFile, line); // Skip the count line
+
+      while (getline(indexFile, line))
+      {
+        size_t spacePos = line.find(' ');
+        if (spacePos != string::npos)
+        {
+          int value = stoi(line.substr(0, spacePos));
+          string bpList = line.substr(spacePos + 1);
+
+          bool matches = false;
+
+          if (searchOperator == "<")
+          {
+            matches = (value < searchValue);
+          }
+          else if (searchOperator == "<=")
+          {
+            matches = (value <= searchValue);
+          }
+          else if (searchOperator == ">")
+          {
+            matches = (value > searchValue);
+          }
+          else if (searchOperator == ">=")
+          {
+            matches = (value >= searchValue);
+          }
+          else if (searchOperator == "!=")
+          {
+            matches = (value != searchValue);
+          }
+
+          if (matches)
+          {
+            // Add BP files to result
+            size_t pos = 0;
+            string bpListCopy = bpList;
+            while ((pos = bpListCopy.find(',')) != string::npos)
+            {
+              matchingBPFiles.push_back(bpListCopy.substr(0, pos));
+              bpListCopy.erase(0, pos + 1);
+            }
+            matchingBPFiles.push_back(bpListCopy); // Add the last BP file
+          }
+        }
+      }
+
+      indexFile.close();
+      fileIndex++;
+    }
   }
 
-  // Write an empty block pointer file
-  bpFile << 0 << endl; // No records initially
-  bpFile.close();
-
-  // Update the new entry
-  newEntry.blockPointers.push_back(bpFileName);
-  newEntry.blockCount = 1;
-
-  // Add the new entry to the in-memory index
-  indexEntries.push_back(newEntry);
-
-  // Sort the index entries to maintain order
-  sort(indexEntries.begin(), indexEntries.end(), [](const IndexEntry &a, const IndexEntry &b)
-       { return a.fieldValue < b.fieldValue; });
-
-  // Write the updated index back to disk
-  createIndex();
-
-  logger.log("SecondaryIndex::updateIndex: Value " + to_string(newValue) + " added to index");
-  return true;
+  return matchingBPFiles;
 }

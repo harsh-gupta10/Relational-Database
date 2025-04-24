@@ -56,4 +56,21 @@ void executeINDEX()
   {
     cout << "Failed to create index on " << parsedQuery.indexRelationName << "." << parsedQuery.indexColumnName << endl;
   }
+
+  // SecondaryIndex *index = new SecondaryIndex(tableName, columnName);
+  // if (indexManager.createIndex(parsedQuery.indexRelationName, parsedQuery.indexColumnName))
+  // {
+  //   cout << "Index created on " << parsedQuery.indexRelationName << "." << parsedQuery.indexColumnName << endl;
+  // }
+  // else
+  // {
+  //   cout << "Failed to create index on " << parsedQuery.indexRelationName << "." << parsedQuery.indexColumnName << endl;
+  // }
+
+  // if (!index->createIndex())
+  // {
+  //   logger.log("IndexManager::createIndex: Failed to create index");
+  //   delete index;
+  //   return false;
+  // }
 }

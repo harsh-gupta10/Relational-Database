@@ -4,7 +4,7 @@
 using namespace std;
 
 float BLOCK_SIZE = 1;
-uint BLOCK_COUNT = 2;
+uint BLOCK_COUNT = 10;
 uint PRINT_COUNT = 2000;
 Logger logger;
 vector<string> tokenizedQuery;
