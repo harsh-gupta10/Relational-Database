@@ -31,3 +31,4 @@ void printRowCount(int rowCount);
 void executeSEARCH();
 void executeDELETE();
 void executeINSERT();
+void executeUPDATE();

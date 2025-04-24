@@ -28,6 +28,7 @@ void executeCommand(){
         case SEARCH: executeSEARCH(); break;
         case DELETE: executeDELETE(); break;
         case INSERT: executeINSERT(); break;
+        case UPDATE: executeUPDATE(); break;
         default: cout<<"PARSING ERROR"<<endl;
     }
 

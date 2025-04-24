@@ -27,6 +27,8 @@ bool semanticParse(){
         case ORDERBY: return semanticParseORDERBY();
         case SEARCH: return semanticParseSEARCH();
         case DELETE: return semanticParseDELETE();
+        case INSERT: return semanticParseINSERT();
+        case UPDATE: return semanticParseUPDATE();
         default: cout<<"SEMANTIC ERROR"<<endl;
     }
 

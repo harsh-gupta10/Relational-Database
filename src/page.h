@@ -17,13 +17,19 @@ class Page{
     int columnCount;
     int rowCount;
     vector<vector<int>> rows;
-
+    
     public:
+    int getRowCount();
 
     string pageName = "";
     Page();
     Page(string tableName, int pageIndex);
     Page(string tableName, int pageIndex, vector<vector<int>> rows, int rowCount);
+    void writeRow(int rowIndex, vector<int> row);
+    void updateRow(int rowIndex, const vector<int>& row);
     vector<int> getRow(int rowIndex);
     void writePage();
+    int getNumRecords() const { return rowCount; }
+    
+    vector<vector<int>> getRows();
 };

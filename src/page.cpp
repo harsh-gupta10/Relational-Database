@@ -98,3 +98,25 @@ void Page::writePage()
     }
     fout.close();
 }
+void Page::updateRow(int rowIndex, const vector<int>& row)
+{
+    logger.log("Page::updateRow");
+    if (rowIndex >= this->rowCount) {
+        logger.log("Page::updateRow: Error - Row index out of bounds");
+        return;
+    }
+    
+    // Update the row with new values
+    for (int columnCounter = 0; columnCounter < this->columnCount; columnCounter++) {
+        this->rows[rowIndex][columnCounter] = row[columnCounter];
+    }
+}
+vector<vector<int>> Page::getRows() {
+    return this->rows;
+}
+
+int Page::getRowCount()
+{
+    logger.log("Page::getRowCount");
+    return this->rowCount;
+}

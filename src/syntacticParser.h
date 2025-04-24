@@ -28,7 +28,8 @@ enum QueryType
   ORDERBY,
   SEARCH,
   DELETE,
-  INSERT
+  INSERT,
+UPDATE,
 
 };
 
@@ -140,6 +141,22 @@ public:
     string deleteOperator = "";
     int deleteValue = 0;
     int searchValue = 0;
+    string updateValueClauseValue = "";
+    string updateConditionColumnName = "";
+    string updateConditionOperator = "";
+    int updateConditionValue = 0;
+    string updateTargetColumnName = "";
+    int updateTargetValue = 0;
+    string updateTargetColumnClause = "";
+    string updateTargetValueClause = "";
+    string updateConditionColumnClause = "";
+    string updateConditionValueClause = "";
+    string updateConditionOperatorClause = "";
+    string updateRelationName = "";
+    string updateClause = "";
+
+
+
 
     ParsedQuery();
     void clear();
@@ -176,3 +193,4 @@ bool syntacticParseCROSSTRANSPOSEMATRIX();
 bool syntacticParseGROUPBY();
 bool syntacticParseSEARCH();
 bool syntacticParseDELETE();
+bool syntacticParseUPDATE();

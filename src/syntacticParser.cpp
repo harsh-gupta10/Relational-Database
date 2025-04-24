@@ -70,7 +70,12 @@ bool syntacticParse()
     {
         return syntacticParseINSERT();
     }
+    else if (possibleQueryType == "UPDATE")
+    {
+        return syntacticParseUPDATE();
+    }
     
+
     else
     {
         string resultantRelationName = possibleQueryType;
