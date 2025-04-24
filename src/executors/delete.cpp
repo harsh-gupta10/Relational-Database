@@ -90,261 +90,244 @@ bool semanticParseDELETE()
   return true;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//
+
 /**
  * @brief Execute the DELETE query
  *
- * This function deletes rows from a table that match the specified condition.
- * It uses the approach of creating a new table with only the rows that don't match
- * the condition, and then replacing the original table with this new one.
+ * This function deletes records from a table that satisfy the given condition.
+ * It uses secondary indices when available for efficiency, otherwise falls back to a linear scan.
+ * The implementation creates a new table with non-matching records, replaces the original table,
+ * and updates any secondary indices.
  */
 void executeDELETE()
 {
   logger.log("executeDELETE");
 
-  // // Get the source table
-  // Table *sourceTable = tableCatalogue.getTable(parsedQuery.deleteRelationName);
-  // vector<string> columns = sourceTable->getColumnNames();
+  // Extract delete parameters from parsed query
+  string tableName = parsedQuery.deleteRelationName;
+  string columnName = parsedQuery.deleteColumnName;
+  string deleteOperator = parsedQuery.deleteOperator;
+  int deleteValue = parsedQuery.deleteValue;
 
-  // // Get the column index
-  // int columnIndex = sourceTable->getColumnIndex(parsedQuery.deleteColumnName);
-  // int deleteValue = parsedQuery.deleteValue;
-  // string deleteOperator = parsedQuery.deleteOperator;
+  // Get the table to delete from
+  Table *sourceTable = tableCatalogue.getTable(tableName);
+  if (!sourceTable)
+  {
+    cout << "ERROR: Table not found" << endl;
+    return;
+  }
 
-  // // Create a temporary table to hold the non-deleted rows
-  // string tempTableName = parsedQuery.deleteRelationName + "_temp";
-  // Table *tempTable = new Table(tempTableName, columns);
+  // Get column index
+  int columnIndex = sourceTable->getColumnIndex(columnName);
+  if (columnIndex == -1)
+  {
+    cout << "ERROR: Column not found in table" << endl;
+    return;
+  }
 
-  // // Check if a secondary index file exists for this column
-  // string indexFileName = "../data/indices/" + parsedQuery.deleteRelationName + "_" +
-  //                        parsedQuery.deleteColumnName + "_Indexfile_0";
-  // ifstream indexFileCheck(indexFileName);
-  // bool indexExists = indexFileCheck.good();
-  // indexFileCheck.close();
+  // Negate the operator for finding records to keep
+  string negatedOperator;
+  if (deleteOperator == "<")
+    negatedOperator = ">=";
+  else if (deleteOperator == "<=")
+    negatedOperator = ">";
+  else if (deleteOperator == ">")
+    negatedOperator = "<=";
+  else if (deleteOperator == ">=")
+    negatedOperator = "<";
+  else if (deleteOperator == "==")
+    negatedOperator = "!=";
+  else if (deleteOperator == "!=")
+    negatedOperator = "==";
 
-  // int deletedCount = 0;
-  // int totalRows = sourceTable->rowCount;
+  logger.log("DELETE: Finding records where " + columnName + " " + deleteOperator + " " + to_string(deleteValue));
+  logger.log("DELETE: Keeping records where " + columnName + " " + negatedOperator + " " + to_string(deleteValue));
 
-  // // If index exists, use it for efficient deletion
-  // if (indexExists)
-  // {
-  //   logger.log("executeDELETE: Using secondary index for deletion");
+  // Check if secondary index exists for this column
+  SecondaryIndex *indexObj = nullptr;
+  string indexFileName = "../data/indices/" + tableName + "_" + columnName + "_Indexfile_0";
+  bool indexExists = false;
+  ifstream indexFile(indexFileName);
 
-  //   // Create a secondary index object for this column
-  //   SecondaryIndex indexObj(parsedQuery.deleteRelationName, parsedQuery.deleteColumnName);
+  if (indexFile)
+  {
+    indexFile.close();
+    indexExists = true;
+    logger.log("Using existing secondary index for " + tableName + "." + columnName);
+    indexObj = new SecondaryIndex(tableName, columnName);
+    indexObj->readIndex();
+  }
+  else
+  {
+    logger.log("No secondary index found for " + tableName + "." + columnName + ". Using linear scan.");
+  }
 
-  //   // We need to find records that don't match the delete condition
-  //   // Invert the operator to find records to keep
-  //   // string invertedOperator;
-  //   // if (deleteOperator == "==")
-  //   //   invertedOperator = "!=";
-  //   // else if (deleteOperator == "!=")
-  //   //   invertedOperator = "==";
-  //   // else if (deleteOperator == "<")
-  //   //   invertedOperator = ">=";
-  //   // else if (deleteOperator == "<=")
-  //   //   invertedOperator = ">";
-  //   // else if (deleteOperator == ">")
-  //   //   invertedOperator = "<=";
-  //   // else if (deleteOperator == ">=")
-  //   //   invertedOperator = "<";
+  // Create a temporary table with the same schema as the source table
+  string tempTableName = tableName + "_temp_delete";
+  vector<string> columns = sourceTable->getColumnNames();
+  Table *tempTable = new Table(tempTableName, columns);
 
-  //   // Set to track which rows we'll keep
-  //   set<pair<int, int>> rowsToKeep;
+  int recordsKept = 0;
+  int recordsDeleted = 0;
 
-  //   // Find rows that don't match the delete condition
-  //   if (deleteOperator == "!=")
-  //   {
-  //     // Keep all rows where value != deleteValue
-  //     vector<pair<int, int>> keepRows = indexObj.search(deleteValue);
-  //     for (const auto &loc : keepRows)
-  //     {
-  //       rowsToKeep.insert(loc);
-  //     }
-  //   }
-  //   else if (deleteOperator == "==")
-  //   {
-  //     // Keep all rows where value == deleteValue
-  //     // Since this is the inverse of '!=', we need to exclude the exact value
-  //     vector<pair<int, int>> lowerRange = indexObj.rangeSearch(INT_MIN, deleteValue - 1);
-  //     vector<pair<int, int>> upperRange = indexObj.rangeSearch(deleteValue + 1, INT_MAX);
+  if (indexExists && indexObj)
+  {
+    // Use index-based approach - find matching BP files based on negated search operation
+    vector<string> matchingBPFiles = indexObj->findMatchingBPFiles(negatedOperator, deleteValue);
+    string indexDir = "../data/indices/";
 
-  //     for (const auto &loc : lowerRange)
-  //       rowsToKeep.insert(loc);
-  //     for (const auto &loc : upperRange)
-  //       rowsToKeep.insert(loc);
-  //   }
-  //   else if (deleteOperator == ">=")
-  //   {
-  //     // Keep all rows where value >= deleteValue
-  //     vector<pair<int, int>> keepRows = indexObj.rangeSearch(deleteValue, INT_MAX);
-  //     for (const auto &loc : keepRows)
-  //     {
-  //       rowsToKeep.insert(loc);
-  //     }
-  //   }
-  //   else if (deleteOperator == ">")
-  //   {
-  //     // Keep all rows where value > deleteValue
-  //     vector<pair<int, int>> keepRows = indexObj.rangeSearch(deleteValue + 1, INT_MAX);
-  //     for (const auto &loc : keepRows)
-  //     {
-  //       rowsToKeep.insert(loc);
-  //     }
-  //   }
-  //   else if (deleteOperator == "<=")
-  //   {
-  //     // Keep all rows where value <= deleteValue
-  //     vector<pair<int, int>> keepRows = indexObj.rangeSearch(INT_MIN, deleteValue);
-  //     for (const auto &loc : keepRows)
-  //     {
-  //       rowsToKeep.insert(loc);
-  //     }
-  //   }
-  //   else if (deleteOperator == "<")
-  //   {
-  //     // Keep all rows where value < deleteValue
-  //     vector<pair<int, int>> keepRows = indexObj.rangeSearch(INT_MIN, deleteValue - 1);
-  //     for (const auto &loc : keepRows)
-  //     {
-  //       rowsToKeep.insert(loc);
-  //     }
-  //   }
+    // Process each BP file to extract records to keep
+    for (const string &bpFileName : matchingBPFiles)
+    {
+      string bpFilePath = indexDir + bpFileName;
+      ifstream bpFile(bpFilePath);
 
-    
+      if (!bpFile)
+      {
+        logger.log("Warning: Could not open BP file: " + bpFilePath);
+        continue;
+      }
 
-  //   // Now copy all rows that we want to keep to the temp table
-  //   for (const auto &loc : rowsToKeep)
-  //   {
-  //     int pageNo = loc.first;
-  //     int recordNo = loc.second;
+      // Read record count
+      int recordCount;
+      bpFile >> recordCount;
 
-  //     // Get the page and row
-  //     Page page = bufferManager.getPage(parsedQuery.deleteRelationName, pageNo);
-  //     vector<int> row = page.getRow(recordNo);
+      // Process each record pointer
+      for (int i = 0; i < recordCount; i++)
+      {
+        int pageNo, recordNo;
+        bpFile >> pageNo >> recordNo;
 
-  //     // Add to temp table
-  //     tempTable->writeRow<int>(row);
-  //     for (int i = 0; i < row.size(); i++)
-  //     {
-  //       cout << row[i];
-  //       if (i < row.size() - 1)
-  //       {
-  //         cout << ", ";
-  //       }
-  //     }
-  //     cout << endl;
-  //   }
+        // Get the actual row from the source table
+        Page page = bufferManager.getPage(tableName, pageNo);
+        vector<int> row = page.getRow(recordNo);
 
-  //   deletedCount = totalRows - rowsToKeep.size();
-  // }
-  // else
-  // {
-  //   // No index available, perform a linear scan
-  //   logger.log("executeDELETE: No index available, performing linear scan");
+        // Add row to temporary table
+        tempTable->writeRow<int>(row);
+        recordsKept++;
+      }
 
-  //   Cursor cursor = sourceTable->getCursor();
-  //   vector<int> row;
+      bpFile.close();
+    }
 
-  //   // Read all rows from the source table
-  //   while (true)
-  //   {
-  //     row = cursor.getNext();
-  //     if (row.empty())
-  //       break;
+    // Calculate how many records were deleted
+    recordsDeleted = sourceTable->rowCount - recordsKept;
+  }
+  else
+  {
+    // Linear scan approach if no index is available
+    Cursor cursor = sourceTable->getCursor();
+    vector<int> row = cursor.getNext();
 
-  //     // Check if the row matches the deletion condition
-  //     bool shouldDelete = false;
-  //     int fieldValue = row[columnIndex];
+    while (!row.empty())
+    {
+      // Check if this row should be kept (not deleted)
+      bool keepRow = false;
 
-  //     if (deleteOperator == "==")
-  //     {
-  //       shouldDelete = (fieldValue == deleteValue);
-  //     }
-  //     else if (deleteOperator == "!=")
-  //     {
-  //       shouldDelete = (fieldValue != deleteValue);
-  //     }
-  //     else if (deleteOperator == "<")
-  //     {
-  //       shouldDelete = (fieldValue < deleteValue);
-  //     }
-  //     else if (deleteOperator == "<=")
-  //     {
-  //       shouldDelete = (fieldValue <= deleteValue);
-  //     }
-  //     else if (deleteOperator == ">")
-  //     {
-  //       shouldDelete = (fieldValue > deleteValue);
-  //     }
-  //     else if (deleteOperator == ">=")
-  //     {
-  //       shouldDelete = (fieldValue >= deleteValue);
-  //     }
+      if (negatedOperator == "<")
+        keepRow = row[columnIndex] < deleteValue;
+      else if (negatedOperator == "<=")
+        keepRow = row[columnIndex] <= deleteValue;
+      else if (negatedOperator == ">")
+        keepRow = row[columnIndex] > deleteValue;
+      else if (negatedOperator == ">=")
+        keepRow = row[columnIndex] >= deleteValue;
+      else if (negatedOperator == "==")
+        keepRow = row[columnIndex] == deleteValue;
+      else if (negatedOperator == "!=")
+        keepRow = row[columnIndex] != deleteValue;
 
-  //     // If the row should not be deleted, add it to the temp table
-  //     if (!shouldDelete)
-  //     {
-  //       tempTable->writeRow<int>(row);
-  //     }
-  //     else
-  //     {
-  //       deletedCount++;
-  //     }
-  //   }
-  // }
+      if (keepRow)
+      {
+        // Add row to temporary table
+        tempTable->writeRow<int>(row);
+        recordsKept++;
+      }
+      else
+      {
+        recordsDeleted++;
+      }
 
-  // // Finalize the temp table
-  // tempTable->blockify();
-  // tableCatalogue.insertTable(tempTable);
+      // Get next row
+      row = cursor.getNext();
+    }
+  }
 
-  // // Now replace the original table with the temp table
 
-  // // First, drop the original table
-  // tableCatalogue.deleteTable(parsedQuery.deleteRelationName);
 
-  // // Then rename the temp table to the original name
-  // Table *newTable = new Table(parsedQuery.deleteRelationName, columns);
 
-  // // Copy data from temp table to new table
-  // Cursor tempCursor = tempTable->getCursor();
-  // vector<int> tempRow;
 
-  // while (true)
-  // {
-  //   tempRow = tempCursor.getNext();
-  //   if (tempRow.empty())
-  //     break;
 
-  //   newTable->writeRow<int>(tempRow);
-  // }
 
-  // // Finalize the new table
-  // newTable->blockify();
-  // tableCatalogue.insertTable(newTable);
 
-  // // Delete the temp table
-  // tableCatalogue.deleteTable(tempTableName);
 
-  // // Now recreate the secondary index for the new table if it existed
-  // if (indexExists)
-  // {
-  //   SecondaryIndex newIndex(parsedQuery.deleteRelationName, parsedQuery.deleteColumnName);
-  //   newIndex.createIndex();
-  // }
 
-  // bufferManager.clearPool();
 
-  // // Print summary
-  // if (deletedCount > 0)
-  // {
-  //   cout << "Deleted " << deletedCount << " rows from table '" << parsedQuery.deleteRelationName << "'." << endl;
-  // }
-  // else
-  // {
-  //   cout << "No rows matched the deletion condition." << endl;
-  // }
+
+
+  // Finalize the temporary table
+  // Finalize the temp table
+  tempTable->blockify();
+  tableCatalogue.insertTable(tempTable);
+
+  // Now replace the original table with the temp table
+  // First, drop the original table
+  tableCatalogue.deleteTable(tableName);
+
+  // Then rename the temp table to the original name
+  Table *newTable = new Table(tableName, columns);
+
+  // Copy data from temp table to new table
+  Cursor tempCursor = tempTable->getCursor();
+  vector<int> tempRow;
+  while (true)
+  {
+    tempRow = tempCursor.getNext();
+    if (tempRow.empty())
+      break;
+    newTable->writeRow<int>(tempRow);
+  }
+
+  // Finalize the new table
+  newTable->blockify();
+  tableCatalogue.insertTable(newTable);
+
+  // Delete the temp table
+  tableCatalogue.deleteTable(tempTableName);
+
+  SecondaryIndex newIndex(tableName, columnName);
+  newIndex.createIndex();
+
+  bufferManager.clearPool();
+
+  // Print summary
+  if (recordsDeleted > 0)
+  {
+    cout << "Deleted " << recordsDeleted << " rows from table '" << tableName << "'." << endl;
+  }
+  else
+  {
+    cout << "No rows matched the deletion condition." << endl;
+  }
 }
-
-
-
-
